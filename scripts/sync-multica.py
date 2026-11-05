@@ -346,7 +346,7 @@ def collect_snapshot(
             continue
         identifier = require_id(remote, "Skill")
         detail = client.json(
-            ["skill", "get", identifier, "--output", "json"],
+            ["skill", "get", identifier, "--with-content", "--output", "json"],
             f"reading Skill '{name}'",
         )
         if not isinstance(detail, dict):
