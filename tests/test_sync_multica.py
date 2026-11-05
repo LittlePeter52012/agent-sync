@@ -41,7 +41,14 @@ if args == ["--version"]:
 elif args[:2] == ["skill", "list"]:
     emit(state["skills"])
 elif args[:2] == ["skill", "get"]:
-    emit(by_id(state["skills"], args[2]))
+    item = by_id(state["skills"], args[2])
+    if "--with-content" not in args:
+        item = {key: value for key, value in item.items() if key != "content"}
+        item["files"] = [
+            {key: value for key, value in entry.items() if key != "content"}
+            for entry in item.get("files", [])
+        ]
+    emit(item)
 elif args[:2] == ["skill", "create"]:
     identifier = f"skill-{len(state['skills']) + 1}"
     item = {
