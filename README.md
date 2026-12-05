@@ -64,6 +64,14 @@ ln -sf ~/.local/share/agent-sync/bin/agent-sync ~/.local/bin/agent-sync
 agent-sync init
 ```
 
+**Optional — let Claude Code drive it.** The repository is also a Claude Code
+plugin marketplace. The plugin adds a Skill that runs the read-only checks for
+you and asks before anything that writes:
+
+```text
+/plugin install agent-sync --marketplace LittlePeter52012/agent-sync
+```
+
 The public `agent-sync` repository is the synchronizer. `init` creates a
 separate, empty private Agent Hub at `~/.config/agent-hub`; it does not activate
 the demonstration Skills, MCP servers, rules, or hooks from this repository.

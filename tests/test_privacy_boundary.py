@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 ENTRYPOINT = REPO / "bin" / "agent-sync"
 AUDIT = REPO / "scripts" / "privacy-audit.sh"
-DESIGN = REPO / "docs" / "superpowers" / "specs" / "2026-07-13-source-promotion-sync-design.md"
+DESIGN = REPO / "docs" / "design" / "source-promotion-sync.md"
 
 
 class PrivacyBoundaryTests(unittest.TestCase):
