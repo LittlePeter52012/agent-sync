@@ -9,6 +9,7 @@ evidence that a plugin is active.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -46,6 +47,8 @@ class McpIdentity:
     transport: str
     endpoint: str
     args: tuple[str, ...]
+    # True when the URL could not be parsed; endpoint is then a digest.
+    unparsed: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,29 +128,85 @@ def _enabled(config: Mapping[str, Any]) -> bool:
     return config.get("enabled", True) is not False and config.get("disabled") is not True
 
 
+_PLACEHOLDER_RE = re.compile(r"(\$\{[^}]*\})")
+_PLAIN_IPV6_RE = re.compile(r"[0-9A-Fa-f:.]+")
+
+
+def _normalized_host(netloc: str) -> str:
+    """Host text for identity, lowercased only where case carries no meaning.
+
+    Host names and plain IPv6 addresses are case-insensitive. ${VAR}
+    placeholders, IPv6 zone identifiers and other bracketed literals keep
+    their spelling, so distinct hosts never collapse into one.
+    """
+    host = netloc.rpartition("@")[2]
+    if host.startswith("["):
+        literal, bracket, rest = host[1:].partition("]")
+        # Only ":port" may follow the bracket; older Pythons accept other text.
+        if not bracket or not literal or (rest and not rest.startswith(":")):
+            return ""
+        address, zone_marker, zone = literal.partition("%")
+        if _PLAIN_IPV6_RE.fullmatch(address):
+            literal = address.lower() + zone_marker + zone
+        return f"[{literal}]"
+    if "[" in host or "]" in host:
+        # Brackets are only valid around a whole IPv6 literal. Newer Pythons
+        # reject "foo[::1]"; older ones accept it, so reject it here too.
+        return ""
+    name = host.rpartition(":")[0] if ":" in host else host
+    if not name:
+        return ""
+    # Host names are case-insensitive, but ${VAR} names are not.
+    pieces = _PLACEHOLDER_RE.split(name)
+    return "".join(
+        piece if index % 2 else piece.lower()
+        for index, piece in enumerate(pieces)
+    )
+
+
 def normalize_mcp_identity(config: Mapping[str, Any]) -> McpIdentity:
-    """Return a secret-free transport identity for an MCP configuration."""
+    """Return a transport identity for an MCP configuration.
+
+    User info, query strings and fragments are dropped. The URL path is kept
+    because it tells services apart, so do not print or log the identity.
+    """
     url = config.get("url")
     if isinstance(url, str) and url.strip():
-        parts = urlsplit(url.strip())
-        scheme = parts.scheme.lower()
-        hostname = (parts.hostname or "").lower()
-        port = f":{parts.port}" if parts.port else ""
-        path = parts.path.rstrip("/") or ""
-        endpoint = urlunsplit((scheme, hostname + port, path, "", ""))
         transport = str(config.get("type") or "http").casefold()
+        try:
+            parts = urlsplit(url.strip())
+            scheme = parts.scheme.lower()
+            host = _normalized_host(parts.netloc)
+            port = f":{parts.port}" if parts.port is not None else ""
+        except ValueError:
+            host = ""
+        if host:
+            unparsed = False
+            path = parts.path.rstrip("/") or ""
+            endpoint = urlunsplit((scheme, host + port, path, "", ""))
+        else:
+            # No usable network host: unresolved placeholders such as ${PORT},
+            # malformed hosts, or text with no "//" authority. Store only a
+            # digest so the identity stays secret-free, and flag it so it can
+            # never equal a parsed endpoint.
+            unparsed = True
+            endpoint = hashlib.sha256(
+                url.strip().encode("utf-8", errors="surrogatepass")
+            ).hexdigest()
         if transport in {"remote", "sse"}:
             transport = "http" if transport == "remote" else transport
-        return McpIdentity(transport, endpoint, ())
+        return McpIdentity(transport, endpoint, (), unparsed)
 
     command = config.get("command", "")
     command_args: Sequence[Any]
+    raw_args = config.get("args", [])
     if isinstance(command, list):
         endpoint = os.path.basename(str(command[0])) if command else ""
-        command_args = [*command[1:], *config.get("args", [])]
+        # A non-list args value is malformed; mcp_identity_matches rejects it.
+        extra = raw_args if isinstance(raw_args, list) else []
+        command_args = [*command[1:], *extra]
     else:
         endpoint = os.path.basename(str(command))
-        raw_args = config.get("args", [])
         command_args = raw_args if isinstance(raw_args, list) else []
 
     args = tuple(
@@ -162,10 +221,18 @@ def mcp_identity_matches(
     canonical: Mapping[str, Any],
 ) -> bool:
     """Compare transport shape while treating canonical placeholders as slots."""
+    for config in (actual, canonical):
+        if (
+            isinstance(config.get("command"), list)
+            and "args" in config
+            and not isinstance(config.get("args"), list)
+        ):
+            return False
     actual_identity = normalize_mcp_identity(actual)
     canonical_identity = normalize_mcp_identity(canonical)
     if (
         actual_identity.transport != canonical_identity.transport
+        or actual_identity.unparsed != canonical_identity.unparsed
         or actual_identity.endpoint != canonical_identity.endpoint
         or len(actual_identity.args) != len(canonical_identity.args)
     ):
