@@ -549,6 +549,21 @@ class ConfigInventoryTests(unittest.TestCase):
         self.assertEqual(json.loads(sources.stdout)["recommended"], "cursor")
         self.assertEqual(json.loads(trace.stdout)["hub_status"], "shared")
 
+    def test_absolute_command_must_be_executable_file(self):
+        module = load_inventory_module()
+        directory = self.home / "bin-dir"
+        directory.mkdir(parents=True)
+        plain = self.home / "plain.txt"
+        plain.write_text("x", encoding="utf-8")
+        plain.chmod(0o644)
+        tool = self.home / "tool"
+        tool.write_text("#!/bin/sh\n", encoding="utf-8")
+        tool.chmod(0o755)
+
+        self.assertFalse(module._command_available(str(directory)))
+        self.assertFalse(module._command_available(str(plain)))
+        self.assertTrue(module._command_available(str(tool)))
+
 
 if __name__ == "__main__":
     unittest.main()
