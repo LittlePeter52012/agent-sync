@@ -610,9 +610,11 @@ class AgentDoctorTests(unittest.TestCase):
                 tool / "scripts" / "host_policy.py",
             )
             (tool / "tests" / "test_import.py").write_text(
+                "import unittest\n"
                 "from scripts.capability_resolver import McpIdentity\n\n"
-                "class ImportTest:\n"
-                "    pass\n",
+                "class ImportTest(unittest.TestCase):\n"
+                "    def test_import(self):\n"
+                "        self.assertTrue(McpIdentity)\n",
                 encoding="utf-8",
             )
             (tool / "scripts" / "test-suite.sh").write_text(
