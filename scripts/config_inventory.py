@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import sys
@@ -153,7 +154,7 @@ def _command_available(command: str) -> bool:
         return False
     path = Path(command).expanduser()
     if path.is_absolute() or "/" in command:
-        return path.exists()
+        return path.is_file() and os.access(path, os.X_OK)
     return bool(shutil.which(command))
 
 
