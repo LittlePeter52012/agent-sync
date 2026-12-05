@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.11+ is expected
+    tomllib = None
+
+try:
     from capability_resolver import (
         TargetResolution,
         mcp_identity_matches,
@@ -88,6 +93,27 @@ def _read_codex(path: Path) -> tuple[dict[str, Any], bool]:
     except OSError:
         return {}, True
 
+    if tomllib is not None:
+        # The line scanner below cannot read quoted table names or values that
+        # span several lines, so use the standard parser when it exists.
+        try:
+            document = tomllib.loads(text)
+        except (tomllib.TOMLDecodeError, ValueError, RecursionError):
+            # ValueError: integers past the digit limit; RecursionError:
+            # very deep nesting. Treat both as an unreadable file.
+            return {}, True
+        table = document.get("mcp_servers", {})
+        if not isinstance(table, dict):
+            return {}, True
+        return (
+            {
+                name: config
+                for name, config in table.items()
+                if isinstance(name, str) and isinstance(config, dict)
+            },
+            False,
+        )
+
     servers: dict[str, dict[str, Any]] = {}
     current: Optional[dict[str, Any]] = None
     nested = False
@@ -142,7 +168,10 @@ def _command(config: dict[str, Any]) -> str | None:
 
 
 def _is_remote(config: dict[str, Any]) -> bool:
-    return bool(config.get("url")) or config.get("type") in {"http", "sse", "remote"}
+    kind = config.get("type")
+    return bool(config.get("url")) or (
+        isinstance(kind, str) and kind in {"http", "sse", "remote"}
+    )
 
 
 def _is_enabled(config: dict[str, Any]) -> bool:
@@ -152,10 +181,14 @@ def _is_enabled(config: dict[str, Any]) -> bool:
 def _command_available(command: str) -> bool:
     if not command:
         return False
-    path = Path(command).expanduser()
-    if path.is_absolute() or "/" in command:
-        return path.is_file() and os.access(path, os.X_OK)
-    return bool(shutil.which(command))
+    try:
+        path = Path(command).expanduser()
+        if path.is_absolute() or "/" in command:
+            return path.is_file() and os.access(path, os.X_OK)
+        return bool(shutil.which(command))
+    except (OSError, RuntimeError, ValueError):
+        # Unknown "~user", a NUL byte, or a name the file system rejects.
+        return False
 
 
 def _source_specs(home: Path) -> list[tuple[str, str, Path, str]]:

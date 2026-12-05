@@ -7,6 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+try:
+    import tomllib  # noqa: F401
+    HAS_TOMLLIB = True
+except ModuleNotFoundError:  # pragma: no cover - Python 3.11+ is expected
+    HAS_TOMLLIB = False
+
 
 REPO = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO / "scripts" / "config_inventory.py"
@@ -549,6 +555,100 @@ class ConfigInventoryTests(unittest.TestCase):
         self.assertEqual(json.loads(sources.stdout)["recommended"], "cursor")
         self.assertEqual(json.loads(trace.stdout)["hub_status"], "shared")
 
+    @unittest.skipUnless(HAS_TOMLLIB, "requires tomllib (Python 3.11+)")
+    def test_codex_reader_handles_quoted_tables_and_multiline_values(self):
+        module = load_inventory_module()
+        self.home.mkdir(parents=True, exist_ok=True)
+        config = self.home / "config.toml"
+        config.write_text(
+            '[mcp_servers."quoted.name"]\n'
+            'command = "tool"\n'
+            "args = [\n"
+            '  "--one",\n'
+            '  "--two",\n'
+            "]\n"
+            "[mcp_servers.plain]\n"
+            'url = "https://example.test/mcp"\n'
+            "[mcp_servers.plain.http_headers]\n"
+            'X-Key = "value"\n',
+            encoding="utf-8",
+        )
+
+        servers, invalid = module._read_codex(config)
+
+        self.assertFalse(invalid)
+        self.assertEqual(sorted(servers), ["plain", "quoted.name"])
+        self.assertEqual(servers["quoted.name"]["args"], ["--one", "--two"])
+        self.assertEqual(servers["plain"]["url"], "https://example.test/mcp")
+        self.assertEqual(servers["plain"]["http_headers"], {"X-Key": "value"})
+        self.assertEqual(module._command(servers["quoted.name"]), "tool")
+
+    @unittest.skipUnless(HAS_TOMLLIB, "requires tomllib (Python 3.11+)")
+    def test_codex_reader_reports_invalid_toml(self):
+        module = load_inventory_module()
+        self.home.mkdir(parents=True, exist_ok=True)
+        config = self.home / "config.toml"
+        config.write_text("[mcp_servers.broken\ncommand = \n", encoding="utf-8")
+
+        servers, invalid = module._read_codex(config)
+
+        self.assertEqual(servers, {})
+        self.assertTrue(invalid)
+
+    @unittest.skipUnless(HAS_TOMLLIB, "requires tomllib (Python 3.11+)")
+    def test_non_string_type_does_not_break_inventory(self):
+        module = load_inventory_module()
+        codex = self.home / ".codex"
+        codex.mkdir(parents=True)
+        (codex / "config.toml").write_text(
+            "[mcp_servers.ok]\n"
+            'command = "/bin/sh"\n'
+            "[mcp_servers.odd]\n"
+            'command = "/bin/sh"\n'
+            'type = { kind = "stdio" }\n',
+            encoding="utf-8",
+        )
+
+        record = next(
+            item
+            for item in module.collect_inventory(self.home, self.hub)
+            if item["tool"] == "codex"
+        )
+
+        self.assertIn("ok", record["mcp_names"])
+
+    @unittest.skipUnless(HAS_TOMLLIB, "requires tomllib (Python 3.11+)")
+    def test_codex_reader_reports_toml_beyond_parser_limits(self):
+        module = load_inventory_module()
+        self.home.mkdir(parents=True, exist_ok=True)
+        config = self.home / "config.toml"
+        config.write_text('[mcp_servers.ok]\ncommand = "/bin/sh"\n', encoding="utf-8")
+        for error in (ValueError("digit limit"), RecursionError("too deep")):
+            with mock.patch.object(module.tomllib, "loads", side_effect=error):
+                servers, invalid = module._read_codex(config)
+
+            self.assertEqual(servers, {})
+            self.assertTrue(invalid)
+
+    def test_codex_reader_falls_back_without_tomllib(self):
+        module = load_inventory_module()
+        self.home.mkdir(parents=True, exist_ok=True)
+        config = self.home / "config.toml"
+        config.write_text(
+            "[mcp_servers.plain]\n"
+            'command = "tool"\n'
+            'args = ["--one"]\n'
+            "enabled = false\n",
+            encoding="utf-8",
+        )
+
+        with mock.patch.object(module, "tomllib", None):
+            servers, invalid = module._read_codex(config)
+
+        self.assertFalse(invalid)
+        self.assertEqual(servers["plain"]["args"], ["--one"])
+        self.assertIs(servers["plain"]["enabled"], False)
+
     def test_absolute_command_must_be_executable_file(self):
         module = load_inventory_module()
         directory = self.home / "bin-dir"
@@ -563,6 +663,9 @@ class ConfigInventoryTests(unittest.TestCase):
         self.assertFalse(module._command_available(str(directory)))
         self.assertFalse(module._command_available(str(plain)))
         self.assertTrue(module._command_available(str(tool)))
+        self.assertFalse(module._command_available("~agent-sync-no-such-user/bin/tool"))
+        self.assertFalse(module._command_available("~bad\x00user/bin/tool"))
+        self.assertFalse(module._command_available("/tmp/" + "a" * 1100))
 
 
 if __name__ == "__main__":
