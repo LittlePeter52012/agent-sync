@@ -606,6 +606,12 @@ def resolve_target_policy(
                         "official plugin is active"
                     )
                     evidence_sources.extend([requested_source, *competing_sources])
+                elif discovery.uncertain:
+                    # Discovery failed (e.g. a slow `codex plugin list`), so
+                    # absence of the plugin is unproven; do not call it missing.
+                    state = "plugin-state-uncertain"
+                    reason = "plugin discovery was uncertain"
+                    evidence_sources.extend(active_officials)
                 else:
                     reason = "explicit plugin is not active"
                     evidence_sources.extend(active_officials)
