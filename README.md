@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
   <img alt="Skills, MCP, and Rules" src="https://img.shields.io/badge/scope-Skills%20%C2%B7%20MCP%20%C2%B7%20Rules-6366f1?style=flat-square">
   <img alt="Python and Shell" src="https://img.shields.io/badge/runtime-Python%20%2B%20Shell-0891b2?style=flat-square">
   <img alt="Local-first" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
@@ -330,4 +330,9 @@ credentials, machine-specific absolute paths, or product authentication state.
 
 ## License
 
-[MIT](LICENSE)
+`agent-sync` is licensed under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`).
+Copyright © 2026 LittlePeter52012.
+
+If you distribute a modified or derivative version, you must license the covered work under AGPLv3 and provide its corresponding source code as required by the license. If users interact with your modified version over a network, you must also offer those users its corresponding source code at no charge.
+
+Running `agent-sync` as a standalone tool leaves the licensing of independent projects unchanged. Versions previously released under MIT remain available under their original terms.

@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
   <img alt="Skills, MCP, and Rules" src="https://img.shields.io/badge/scope-Skills%20%C2%B7%20MCP%20%C2%B7%20Rules-6366f1?style=flat-square">
   <img alt="Python and Shell" src="https://img.shields.io/badge/runtime-Python%20%2B%20Shell-0891b2?style=flat-square">
   <img alt="Local-first" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
@@ -303,4 +303,9 @@ agent-sync 把 Hub 的 Skills 链接到 `~/.agents/skills` 等目录后，skrt �
 
 ## 许可证
 
-[MIT](LICENSE)
+`agent-sync` 采用 [GNU Affero 通用公共许可证第 3 版](LICENSE)（`AGPL-3.0-only`）。
+Copyright © 2026 LittlePeter52012.
+
+对外分发修改版或衍生作品时，须将许可证涵盖的作品按 AGPLv3 授权，并按条款提供对应源码。如果用户通过网络与修改版交互，还须向这些用户免费提供获取对应源码的方式。
+
+将 `agent-sync` 作为独立工具运行，独立项目仍适用各自的许可证。此前按 MIT 发布的版本继续适用原许可条款。
