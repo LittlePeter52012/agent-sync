@@ -719,6 +719,38 @@ class CapabilityResolverTests(unittest.TestCase):
         self.assertEqual(decision.desired_owner, "plugin:cloudflare")
         self.assertIsNone(decision.effective_owner)
 
+    def test_explicit_plugin_with_uncertain_discovery_is_not_owner_missing(self):
+        (self.hub / "policies" / "tool-scopes.json").write_text(
+            json.dumps(
+                {
+                    "capability_ownership": {
+                        "capabilities": {
+                            "cloudflare": {
+                                "hub": {"skills": ["cloudflare"], "mcp": ["cloudflare-local"]},
+                                "targets": {
+                                    "codex": {
+                                        "official_plugins": ["cloudflare@market"],
+                                        "selection": "plugin:cloudflare@market",
+                                    }
+                                },
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        def runner(command, **kwargs):
+            raise subprocess.TimeoutExpired(command, 60)
+
+        resolution = resolve_target_policy("codex", self.home, self.hub, runner=runner)
+
+        self.assertTrue(resolution.uncertain)
+        decision = resolution.capabilities["cloudflare"]
+        self.assertEqual(decision.state, "plugin-state-uncertain")
+        self.assertIn("cloudflare-local", resolution.suppressed_mcp)
+
     def test_disabled_selection_suppresses_declared_hub_bundle(self):
         self.write_capability_policy(selection="disabled")
 

@@ -1619,6 +1619,7 @@ def effective_mcp_findings(
         "disabled-on-host",
         "ownership-conflict",
         "owner-missing",
+        "plugin-state-uncertain",
     }
     records = target_records([], read_shared_mcp()) if agents is None else agents
     for record in records:

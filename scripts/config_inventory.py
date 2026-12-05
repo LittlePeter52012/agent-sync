@@ -361,6 +361,7 @@ def resolve_mcp_coverage(
         if capability is not None and capability.state in {
             "ownership-conflict",
             "owner-missing",
+            "plugin-state-uncertain",
             "disabled-by-policy",
             "disabled-on-host",
             "target-owned",
