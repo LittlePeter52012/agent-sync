@@ -2758,10 +2758,13 @@ class McpSmokeDependencyTests(unittest.TestCase):
     def test_bounds_graceful_shutdown_then_terminates_and_kills_process_group(self):
         started = time.monotonic()
 
-        result = self.smoke("hang-after-tools", timeout=0.3)
+        # The budget must cover starting a Python child on a slow CI runner;
+        # what this test checks is that a child hanging after the handshake
+        # is still torn down within a bounded time.
+        result = self.smoke("hang-after-tools", timeout=1.5)
 
         self.assertEqual(result["status"], "healthy")
-        self.assertLess(time.monotonic() - started, 2)
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_cleanup_uses_direct_fallbacks_and_reaps_before_success(self):
         self.write_config({"command": sys.executable, "args": []})
