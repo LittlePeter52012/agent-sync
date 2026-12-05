@@ -1,0 +1,17 @@
+{
+  "name": "agent-sync",
+  "owner": {
+    "name": "LittlePeter52012",
+    "url": "https://github.com/LittlePeter52012"
+  },
+  "description": "Keep Skills, MCP servers and rules in sync across AI coding tools from one private Hub.",
+  "plugins": [
+    {
+      "name": "agent-sync",
+      "source": "./plugin",
+      "description": "Teaches Claude to check and repair cross-tool configuration drift with the agent-sync CLI. Read-only by default; writes only after you confirm.",
+      "version": "1.15.0",
+      "license": "MIT"
+    }
+  ]
+}

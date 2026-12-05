@@ -61,6 +61,12 @@ ln -sf ~/.local/share/agent-sync/bin/agent-sync ~/.local/bin/agent-sync
 agent-sync init
 ```
 
+**可选：让 Claude Code 来操作。** 本仓库同时是一个 Claude Code 插件市场。插件提供一个 Skill，会替你运行只读检查，涉及写入的操作会先征得你同意：
+
+```text
+/plugin install agent-sync --marketplace LittlePeter52012/agent-sync
+```
+
 公开的 `agent-sync` 仓库是同步器。`init` 会在 `~/.config/agent-hub` 创建一个
 独立、空白的私有 Agent Hub；它不会自动启用本仓库中的演示 Skills、MCP、规则或 hooks。
 

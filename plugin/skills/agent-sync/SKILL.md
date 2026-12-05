@@ -1,0 +1,44 @@
+---
+name: agent-sync
+description: Use when the user asks whether their AI coding tools (Claude Code, Codex, Cursor, Gemini/Antigravity, OpenCode, Copilot, Hermes) have the same Skills, MCP servers or rules, wants to find configuration drift between them, or asks to sync them from their Hub with the agent-sync CLI.
+---
+
+# agent-sync
+
+agent-sync copies one private Hub (Skills, shared MCP definitions, rules) into
+each AI tool's own config. This Skill drives the CLI; it does not replace it.
+
+## Before anything
+
+1. Check the CLI exists: `command -v agent-sync`. If it is missing, point the
+   user to https://github.com/LittlePeter52012/agent-sync#install and stop.
+2. The Hub defaults to `~/.config/agent-hub` (override with `AGENT_HUB_ROOT`).
+
+## Read-only commands (run freely)
+
+| Question | Command |
+|---|---|
+| Is everything in place? | `agent-sync verify` |
+| Which tool is missing what? | `agent-sync status` |
+| Why is one capability owned by X? | `agent-sync trace <name>` |
+| Full local health report | `agent-sync doctor --runtime` |
+| What existing config could be promoted? | `agent-sync sources` |
+| Are MCP pins outdated? | `agent-sync deps check` |
+| Is anything private about to leak? | `agent-sync audit` |
+
+Summarise the result for the user: what is in sync, what drifted, and the one
+command that would fix it.
+
+## Commands that change files (ask first)
+
+`agent-sync all`, `sync`, `skills`, `mcp`, `rules`, `fix`, `deps pin --apply`,
+`push`, `deploy HOST --apply` write other tools' configuration, push the Hub,
+or touch another machine. Before running one:
+
+- Say exactly which command and what it will change.
+- Prefer a preview when the command has one (`skills --dry-run`,
+  `fix --dry-run`, `deps pin ... --dry-run`, `deploy HOST` without `--apply`).
+- Run it only after the user agrees in their own words.
+
+Never pass credentials on the command line or print them. If output contains
+something that looks like a secret, do not repeat it.
