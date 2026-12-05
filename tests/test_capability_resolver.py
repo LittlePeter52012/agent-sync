@@ -701,6 +701,135 @@ class CapabilityResolverTests(unittest.TestCase):
             "ownership-conflict",
         )
 
+    def test_identity_tolerates_unparsable_url_ports(self):
+        placeholder = {"type": "http", "url": "http://localhost:${MCP_PORT}/mcp"}
+
+        identity = normalize_mcp_identity(placeholder)
+
+        self.assertEqual(identity.transport, "http")
+        self.assertTrue(mcp_identity_matches(placeholder, dict(placeholder)))
+        self.assertFalse(
+            mcp_identity_matches(placeholder, {"type": "http", "url": "http://localhost:8080/mcp"})
+        )
+        for url in ("http://localhost:99999/mcp", "http://[::1/mcp"):
+            normalize_mcp_identity({"type": "http", "url": url})
+        surrogate = json.loads('{"type": "http", "url": "http://localhost:${PORT}/\\ud800"}')
+        self.assertTrue(normalize_mcp_identity(surrogate).unparsed)
+        self.assertTrue(mcp_identity_matches(surrogate, dict(surrogate)))
+
+    def test_unparsed_url_never_matches_a_parsed_endpoint(self):
+        placeholder = {"type": "http", "url": "http://localhost:${MCP_PORT}/mcp"}
+        lookalike = {"type": "http", "url": "unparsed:http://localhost:${MCP_PORT}/mcp"}
+
+        self.assertTrue(normalize_mcp_identity(placeholder).unparsed)
+        self.assertNotEqual(
+            normalize_mcp_identity(placeholder), normalize_mcp_identity(lookalike)
+        )
+        self.assertFalse(mcp_identity_matches(placeholder, lookalike))
+        self.assertFalse(mcp_identity_matches(lookalike, placeholder))
+
+    def test_identity_keeps_ipv6_hosts_and_explicit_ports_distinct(self):
+        def same(a, b):
+            return mcp_identity_matches({"type": "http", "url": a}, {"type": "http", "url": b})
+
+        self.assertFalse(same("http://[::1]:80/mcp", "http://[::1:80]/mcp"))
+        self.assertFalse(same("http://h:0/mcp", "http://h/mcp"))
+        self.assertTrue(same("http://[::1]:80/mcp", "http://[::1]:80/mcp/"))
+        self.assertTrue(same("https://Example.com/mcp", "https://example.com/mcp/"))
+        self.assertTrue(same("http://[::ABCD]/mcp", "http://[::abcd]/mcp"))
+        self.assertTrue(same("https://u:pw@Example.com:443/mcp", "https://example.com:443/mcp"))
+
+    def test_identity_keeps_case_sensitive_host_spellings_distinct(self):
+        def same(a, b):
+            return mcp_identity_matches({"type": "http", "url": a}, {"type": "http", "url": b})
+
+        self.assertFalse(same("http://${MCP_HOST}/mcp", "http://${mcp_host}/mcp"))
+        self.assertFalse(same("http://[fe80::1%25LAN]/mcp", "http://[fe80::1%25lan]/mcp"))
+        self.assertFalse(same("http://[v1.foo]/mcp", "http://v1.foo/mcp"))
+        self.assertTrue(same("http://[FE80::A%25en0]/mcp", "http://[fe80::a%25en0]/mcp"))
+        self.assertFalse(same("http://[::1]junk:80/mcp", "http://[::1]:80/mcp"))
+        self.assertFalse(same("http://foo[::1]/mcp", "http://foo[::2]/mcp"))
+        self.assertFalse(same("http://foo[::2]/mcp", "http://foo[::1]/mcp"))
+        self.assertTrue(normalize_mcp_identity({"type": "http", "url": "http://foo[::1]/mcp"}).unparsed)
+        self.assertTrue(same("http://bücher.EXAMPLE/mcp", "http://bücher.example/mcp"))
+        self.assertTrue(same("http://${HOST}.EXAMPLE/mcp", "http://${HOST}.example/mcp"))
+
+    def test_non_list_args_with_list_command_does_not_crash_or_match(self):
+        for bad in (1, "--version"):
+            local = {"command": ["/bin/sh"], "args": bad}
+            for hub in (
+                {"command": "/bin/sh"},
+                {"command": "/bin/sh", "args": ["--version"]},
+                {"command": "/bin/sh", "args": ["${OPTION}"]},
+            ):
+                self.assertFalse(mcp_identity_matches(local, hub))
+                self.assertFalse(mcp_identity_matches(hub, local))
+        self.assertTrue(
+            mcp_identity_matches({"command": ["/bin/sh"]}, {"command": "/bin/sh"})
+        )
+        for url in ("http://[]/mcp", "http:///mcp", "http://:80/mcp"):
+            self.assertTrue(normalize_mcp_identity({"type": "http", "url": url}).unparsed)
+
+    def test_url_without_network_host_is_digested(self):
+        identity = normalize_mcp_identity(
+            {"type": "http", "url": "unparsed:http://demo:FAKE-PASS@host:${PORT}/mcp"}
+        )
+
+        self.assertTrue(identity.unparsed)
+        self.assertNotIn("FAKE-PASS", repr(identity))
+
+    def test_unparsed_identity_keeps_no_credentials(self):
+        identity = normalize_mcp_identity(
+            {"type": "http", "url": "http://user:hunter2@host:${P}/x?token=abc123"}
+        )
+
+        self.assertTrue(identity.unparsed)
+        self.assertNotIn("hunter2", repr(identity))
+        self.assertNotIn("abc123", repr(identity))
+
+    def test_plugin_with_placeholder_port_does_not_break_resolution(self):
+        root = self.root / "claude-plugin"
+        (root / "skills" / "cloudflare").mkdir(parents=True)
+        (root / "skills" / "cloudflare" / "SKILL.md").write_text("# cloudflare\n", encoding="utf-8")
+        (root / ".mcp.json").write_text(
+            json.dumps(
+                {
+                    "local": {"type": "http", "url": "http://localhost:${MCP_PORT}/mcp"},
+                    "cloud": {"type": "http", "url": "https://mcp.cloudflare.com/mcp"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (self.hub / "policies" / "tool-scopes.json").write_text(
+            json.dumps(
+                {
+                    "capability_ownership": {
+                        "capabilities": {
+                            "cloudflare": {
+                                "hub": {"skills": ["cloudflare"], "mcp": ["cloudflare-local"]},
+                                "targets": {
+                                    "claude": {
+                                        "official_plugins": ["cloudflare"],
+                                        "selection": "auto",
+                                    }
+                                },
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        def runner(command, **kwargs):
+            payload = [{"id": "cloudflare", "enabled": True, "installPath": str(root)}]
+            return subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
+
+        resolution = resolve_target_policy("claude", self.home, self.hub, runner=runner)
+
+        self.assertEqual(resolution.capabilities["cloudflare"].state, "plugin-owned")
+        self.assertIn("cloudflare-local", resolution.suppressed_mcp)
+
     def test_explicit_plugin_missing_does_not_silently_fall_back_to_hub(self):
         self.write_capability_policy(selection="plugin:cloudflare")
 
