@@ -81,6 +81,87 @@ class PluginAdapterTests(unittest.TestCase):
         self.assertEqual(result.uncertain, ())
         self.assertEqual(calls, [])
 
+    def test_claude_plugin_reads_top_level_server_names(self):
+        root = self.manifest(self.home / "claude-flat")
+        (root / ".mcp.json").write_text(
+            json.dumps({"memory": {"command": "memory-mcp"}, "note": "not a server"}),
+            encoding="utf-8",
+        )
+
+        def runner(command, **kwargs):
+            return self.completed(
+                command,
+                [{"id": "sample", "enabled": True, "installPath": str(root)}],
+            )
+
+        result = discover_plugins(
+            "claude", self.home, frozenset({"sample"}), runner=runner
+        )
+
+        self.assertEqual(list(result.sources[0].mcp_servers), ["memory"])
+
+    def test_wrapped_plugin_servers_ignore_other_top_level_keys(self):
+        root = self.manifest(self.home / "claude-wrapped")
+        (root / ".mcp.json").write_text(
+            json.dumps(
+                {
+                    "mcpServers": {"wrapped": {"command": "wrapped-mcp"}},
+                    "stray": {"command": "stray-mcp"},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        def runner(command, **kwargs):
+            return self.completed(
+                command,
+                [{"id": "sample", "enabled": True, "installPath": str(root)}],
+            )
+
+        result = discover_plugins(
+            "claude", self.home, frozenset({"sample"}), runner=runner
+        )
+
+        self.assertEqual(list(result.sources[0].mcp_servers), ["wrapped"])
+
+    def test_top_level_fallback_is_limited_to_root_mcp_json(self):
+        root = self.manifest(self.home / "claude-scoped")
+        (root / ".mcp.json").write_text(
+            json.dumps({"mcpServers": {"active": {"command": "real-mcp"}}}),
+            encoding="utf-8",
+        )
+        (root / ".cursor").mkdir()
+        (root / ".cursor" / "mcp.json").write_text(
+            json.dumps({"active": {"command": "other-mcp"}}), encoding="utf-8"
+        )
+        (root / "mcp.json").write_text(
+            json.dumps({"about": {"url": "https://example.test/docs"}}),
+            encoding="utf-8",
+        )
+
+        source = plugin_adapters._manifest_source("claude", "sample", "test", root)
+
+        self.assertEqual(list(source.mcp_servers), ["active"])
+        self.assertEqual(source.mcp_servers["active"]["command"], "real-mcp")
+
+    def test_top_level_fallback_skips_entries_without_a_real_endpoint(self):
+        root = self.manifest(self.home / "claude-junk")
+        (root / ".mcp.json").write_text(
+            json.dumps(
+                {
+                    "docs": {"url": None},
+                    "release": {"command": False},
+                    "blank": {"command": "  "},
+                    "memory": {"command": "memory-mcp"},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        source = plugin_adapters._manifest_source("claude", "sample", "test", root)
+
+        self.assertEqual(list(source.mcp_servers), ["memory"])
+
     def test_claude_uses_enabled_declared_plugin_with_install_path(self):
         root = self.manifest(self.home / "claude-plugin")
 

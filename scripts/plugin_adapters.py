@@ -106,7 +106,22 @@ def _manifest_source(
         document = _read_json(config_path)
         if not isinstance(document, dict):
             continue
-        bucket = document.get("mcpServers", document.get("servers", {}))
+        if "mcpServers" in document or "servers" in document:
+            bucket = document.get("mcpServers", document.get("servers", {}))
+        elif config_path.name == ".mcp.json" and config_path.parent == root:
+            # A Claude Code plugin's root .mcp.json may list servers at the
+            # top level; other files keep requiring a wrapper key.
+            bucket = {
+                name: config
+                for name, config in document.items()
+                if isinstance(config, dict)
+                and any(
+                    isinstance(config.get(key), str) and config[key].strip()
+                    for key in ("command", "url")
+                )
+            }
+        else:
+            continue
         if not isinstance(bucket, dict):
             continue
         for name, config in bucket.items():
