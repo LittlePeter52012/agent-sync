@@ -352,6 +352,33 @@ class SyncRegressionTests(unittest.TestCase):
         calls = (self.home / "claude.log").read_text().splitlines()
         self.assertNotIn("mcp remove", calls)
 
+    def test_claude_dry_run_with_retired_list_does_not_crash(self):
+        _, canonical = self.claude_setup()
+        retired = self.root / "retired.json"
+        retired.write_text(json.dumps({"retiredServers": ["Old-Server"]}), encoding="utf-8")
+
+        result = subprocess.run(
+            ["python3", str(SYNC_CLAUDE), str(canonical), "--retired", str(retired), "--dry-run"],
+            env=self.env, capture_output=True, text=True, check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("would run:", result.stdout)
+        self.assertIn("Old-Server", result.stdout)
+
+    def test_claude_command_keeps_sse_transport(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("sync_mcp_claude", SYNC_CLAUDE)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        sse = module.command_for("s", {"type": "sse", "url": "https://e.test/sse"}, "user", {})
+        http = module.command_for("h", {"type": "http", "url": "https://e.test/mcp"}, "user", {})
+
+        self.assertEqual(sse[sse.index("--transport") + 1], "sse")
+        self.assertEqual(http[http.index("--transport") + 1], "http")
+
     # --- config writers replace files atomically and keep their mode ---
 
     def test_atomic_writer_keeps_original_on_failure_and_preserves_mode(self):

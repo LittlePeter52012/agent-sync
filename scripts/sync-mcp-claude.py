@@ -177,7 +177,8 @@ def command_for(name: str, cfg: dict[str, Any], scope: str, donors: dict[str, st
         url = resolve(cfg.get("url"), donors)
         if not url:
             return None
-        cmd = ["mcp", "add", "--scope", scope, "--transport", "http", name, str(url)]
+        transport = "sse" if typ == "sse" else "http"
+        cmd = ["mcp", "add", "--scope", scope, "--transport", transport, name, str(url)]
         for key, value in (cfg.get("headers") or {}).items():
             if value is not None and not is_placeholder(value):
                 cmd.extend(["--header", f"{key}: {value}"])
@@ -238,7 +239,7 @@ def main() -> int:
     claude_bin = os.environ.get("CLAUDE_BIN", "claude")
     scope = os.environ.get("CLAUDE_MCP_SYNC_SCOPE", "user")
     canonical = json.loads(Path(argv[0]).expanduser().read_text(encoding="utf-8"))
-    existing = configured_names(claude_bin) if not dry_run else set()
+    existing = configured_names(claude_bin) if not dry_run else {}
     actual_servers = configured_servers() if not dry_run else {}
     donors = donor_maps() if secret_donors_allowed(hub_path) else {}
     excluded: set[str] = set()
