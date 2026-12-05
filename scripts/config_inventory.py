@@ -70,7 +70,16 @@ def read_canonical_shared_mcp(
     except OSError:
         return {}, "unreadable"
     if not exists:
-        return ({}, "unreadable") if dangling_symlink else ({}, None)
+        if dangling_symlink:
+            return {}, "unreadable"
+        # Python 3.14 reports a file in an unsearchable directory as missing
+        # instead of raising, so confirm the directory itself can be listed.
+        try:
+            if path.parent.is_dir():
+                os.listdir(path.parent)
+        except OSError:
+            return {}, "unreadable"
+        return {}, None
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError):

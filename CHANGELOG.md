@@ -17,7 +17,11 @@
 - The privacy audit now scans each commit separately and reports a failed
   history scan as a failure instead of "clean".
 - `agent-sync --help` no longer prints a shell error.
-- Add `SECURITY.md` and a GitHub Actions test workflow (macOS and Linux).
+- Add `SECURITY.md` and a GitHub Actions test workflow (macOS and Linux,
+  Python 3.10–3.14).
+- Python 3.14: an unreadable Hub `mcp/` directory is reported as unreadable
+  instead of treated as having no shared MCP servers.
+- The repository is also a Claude Code plugin marketplace (see README).
 
 ## 1.14.0 — 2026-10-19
 
