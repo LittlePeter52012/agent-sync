@@ -165,7 +165,7 @@ hub = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from rule_blocks import (
     build_managed_block,
-    parse_managed_blocks,
+    parse_rule_target,
     source_marker_issues,
 )
 
@@ -189,16 +189,11 @@ for rule in rules:
         failures += 1
         print(f"  ❌ structural rule error in source {rule.name}")
 for label, target in targets:
-    if target.exists():
-        with target.open("r", encoding="utf-8", newline="") as handle:
-            text = handle.read()
-        parsed = parse_managed_blocks(text, names)
-        if parsed.issues:
-            failures += 1
-            print(f"  ❌ structural rule error in {label} target")
-            continue
-    else:
-        parsed = None
+    parsed = parse_rule_target(target, names)
+    if parsed is not None and parsed.issues:
+        failures += 1
+        print(f"  ❌ structural rule error in {label} target")
+        continue
     for rule, content in rule_data:
         if rule.stem in invalid_sources:
             continue

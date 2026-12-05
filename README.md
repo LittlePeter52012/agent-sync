@@ -92,6 +92,18 @@ current Hub state and runs managed verification, without discovering or
 approving package updates. `agent-sync sync` remains the direct Hub-to-targets
 command; use `agent-sync doctor --runtime` for a broader local health report.
 
+To repair only Antigravity's global rules, run
+`agent-sync rules --target antigravity`; it does not write Claude, Codex, or
+Copilot targets. Plain `agent-sync rules` still updates every rule target. When
+the generated `~/.gemini/GEMINI.md` would exceed Antigravity's 24,000-byte
+per-file limit, the synchronizer keeps the user-owned content there and moves
+each complete managed rule to `~/.gemini/config/rules/agent-sync-*.md` with
+`trigger: always_on`. The original file is first saved under
+`~/.gemini/.agent-sync-backups/`. Later runs remove only generated modules that
+carry the agent-sync header. A single rule that is too large as a complete
+block, or a same-named file owned by the user, stops the run without
+truncating or overwriting anything.
+
 ## Supported tools
 
 | Surface | Skills | Shared MCP | Managed rules | Scope notes |
@@ -193,7 +205,9 @@ Gemini CLI, Gemini global, Antigravity App, Antigravity CLI, and Antigravity IDE
 are separate configuration consumers. The standalone Antigravity CLI is `agy`;
 an executable named `antigravity` may only launch the desktop app. Skills remain
 Hub-backed links, MCP merges preserve local servers and credentials, and shared
-rules use the single global `GEMINI.md` surface.
+rules default to `~/.gemini/GEMINI.md`, automatically splitting complete managed
+rules into Antigravity's `~/.gemini/config/rules/agent-sync-*.md` when the
+combined file would exceed 24,000 bytes.
 
 </details>
 

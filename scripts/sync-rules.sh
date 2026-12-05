@@ -7,6 +7,14 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 RULES_DIR="$HUB_ROOT/rules"
+TARGET="all"
+if [ "$#" -gt 0 ]; then
+    if [ "$#" -ne 2 ] || [ "$1" != "--target" ] || [ "$2" != "antigravity" ]; then
+        echo "Usage: agent-sync rules [--target antigravity]" >&2
+        exit 1
+    fi
+    TARGET="antigravity"
+fi
 
 if [ ! -d "$RULES_DIR" ]; then
     echo "[rules] no rules/ directory in hub — skip"
@@ -15,26 +23,33 @@ fi
 
 echo "━━━ agent-sync rules sync ━━━"
 
-python3 - "$SCRIPT_DIR" "$RULES_DIR" "$HOME" <<'PY'
+python3 - "$SCRIPT_DIR" "$RULES_DIR" "$HOME" "$TARGET" <<'PY'
 import json
+import hashlib
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
 from rule_blocks import (
+    ANTIGRAVITY_RULE_BYTE_LIMIT,
+    ANTIGRAVITY_RULE_HEADER,
+    ANTIGRAVITY_RETIRED_RULE_HEADER,
     MARKER_RE,
     MATH_PRIORITY,
     build_managed_block,
+    antigravity_rule_files,
     has_terminal_newline,
     parse_managed_blocks,
     preferred_newline,
     source_marker_issues,
+    unlink_if_retired_antigravity_rule,
 )
 from rule_transaction import OutputTransactionError, publish_outputs
 
 rules_dir = Path(sys.argv[2])
 home = Path(sys.argv[3])
+target_selection = sys.argv[4]
 
 def read_raw(path):
     with path.open("r", encoding="utf-8", newline="") as handle:
@@ -143,16 +158,28 @@ target_specs = (
     (home / ".codex" / "AGENTS.md", False),
     (home / ".gemini" / "GEMINI.md", True),
 )
+if target_selection == "antigravity":
+    target_specs = (target_specs[-1],)
 target_inputs = {}
+gemini_target = home / ".gemini" / "GEMINI.md"
+gemini_modules = antigravity_rule_files(home)
 source_issues = [
     issue
     for name, rule in rules
     for issue in source_marker_issues(name, rule)
 ]
 structural_error = bool(source_issues)
+for module in gemini_modules:
+    content = read_raw(module)
+    module_names = names | {match.group(2) for match in MARKER_RE.finditer(content)}
+    structural_error = structural_error or bool(
+        parse_managed_blocks(content, module_names).issues
+    )
 for target, _include_priority in target_specs:
     if not target.is_file():
-        target_inputs[target] = None
+        target_inputs[target] = (
+            ("", []) if target == gemini_target and gemini_modules else None
+        )
         continue
     original = read_raw(target)
     parsed = parse_managed_blocks(original, names)
@@ -197,6 +224,8 @@ legacy_candidates = sorted(
 )
 
 outputs = []
+private_dirs = []
+desired_gemini_modules = set()
 for target, include_priority in target_specs:
     target_input = target_inputs[target]
     if target_input is None:
@@ -217,13 +246,70 @@ for target, include_priority in target_specs:
         build_managed_block(name, rule, include_priority)
         for name, rule in rules
     ]
-    if text:
-        text += preferred_newline(text) * 2
-    text += "\n\n".join(blocks) + "\n"
-    outputs.append((target, text))
+    aggregate = text + (preferred_newline(text) * 2 if text else "")
+    aggregate += "\n\n".join(blocks) + "\n"
+    if target == gemini_target and (
+        gemini_modules
+        or len(aggregate.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT
+    ):
+        unmanaged = text + preferred_newline(text) if text else ""
+        if managed_blocks:
+            prefix = original[:managed_blocks[0].start]
+            if trim_trailing_separator(prefix) == text:
+                unmanaged = prefix
+        elif trim_trailing_separator(original) == text:
+            unmanaged = original
+        if len(unmanaged.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT:
+            raise SystemExit(
+                "ERROR: unmanaged GEMINI.md content exceeds Antigravity's "
+                "24000-byte limit; no files changed."
+            )
+        for (name, _rule), block in zip(rules, blocks):
+            module = home / ".gemini" / "config" / "rules" / f"agent-sync-{name}.md"
+            if (module.exists() or module.is_symlink()) and module not in gemini_modules:
+                raise SystemExit(
+                    f"ERROR: refusing to overwrite non-managed rule {module}; "
+                    "no files changed."
+                )
+            body = ANTIGRAVITY_RULE_HEADER + block + "\n"
+            if len(body.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT:
+                raise SystemExit(
+                    f"ERROR: rule {name} exceeds Antigravity's 24000-byte "
+                    "limit as a complete block; no files changed."
+                )
+            desired_gemini_modules.add(module)
+            outputs.append((module, body))
+        if target.is_file() and unmanaged != original:
+            original_bytes = original.encode("utf-8")
+            digest = hashlib.sha256(original_bytes).hexdigest()[:16]
+            backup = (
+                home / ".gemini" / ".agent-sync-backups"
+                / f"GEMINI.md.before-modular-{digest}.bak"
+            )
+            if backup.exists() or backup.is_symlink():
+                try:
+                    valid_backup = (
+                        not backup.is_symlink()
+                        and backup.is_file()
+                        and backup.read_bytes() == original_bytes
+                    )
+                except OSError:
+                    valid_backup = False
+                if not valid_backup:
+                    raise SystemExit(
+                        f"ERROR: invalid recovery backup at {backup}; "
+                        "no files changed."
+                    )
+            else:
+                private_dirs.append(backup.parent)
+                outputs.append((backup, original))
+        if target.is_file():
+            outputs.append((target, unmanaged))
+    else:
+        outputs.append((target, aggregate))
 
 copilot_dir = home / ".copilot" / "instructions"
-for name, rule in rules:
+for name, rule in rules if target_selection == "all" else ():
     target = copilot_dir / f"{name}.instructions.md"
     body = f"""---
 name: {json.dumps(name, ensure_ascii=False)}
@@ -235,6 +321,22 @@ applyTo: "**"
     if not has_terminal_newline(body):
         body += preferred_newline(rule)
     outputs.append((target, body))
+
+# Retire old always-on contents in the same transaction as the new outputs.
+# If the later unlink is denied, only an inactive, empty generated file remains.
+stale_gemini_modules = [
+    path for path in gemini_modules if path not in desired_gemini_modules
+]
+outputs.extend(
+    (path, ANTIGRAVITY_RETIRED_RULE_HEADER)
+    for path in stale_gemini_modules
+)
+
+# Backups hold the user's full original files; create their directory private
+# only after every check above has passed.
+for directory in private_dirs:
+    if not directory.exists():
+        directory.mkdir(mode=0o700, parents=True)
 
 try:
     publish_outputs(
@@ -254,9 +356,15 @@ except OutputTransactionError as error:
 
 for target, _text in outputs:
     print(f"  ✓ injected → {target}")
+for stale in stale_gemini_modules:
+    try:
+        if unlink_if_retired_antigravity_rule(stale):
+            print(f"  − removed stale → {stale}")
+    except OSError:
+        print(f"[rules] WARN: retained inactive retired rule: {stale}", file=sys.stderr)
 # Copilot gets one generated file per rule; remove the ones whose rule left
 # the Hub. Only files carrying our generated header are touched.
-if copilot_dir.is_dir():
+if target_selection == "all" and copilot_dir.is_dir():
     suffix = ".instructions.md"
     for stale in sorted(copilot_dir.glob(f"*{suffix}")):
         name = stale.name[: -len(suffix)]

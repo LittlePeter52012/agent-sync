@@ -141,7 +141,10 @@ def placeholder_name(value: Any) -> str | None:
 
 def mapping_for(template: dict[str, Any], existing: dict[str, Any]) -> dict[str, str]:
     mapping: dict[str, str] = {}
+    moved = template.get("url") and not same_origin(existing.get("url"), template.get("url"))
     for section in ("env", "headers"):
+        if section == "headers" and moved:
+            continue  # old credentials must not follow a new endpoint
         template_values = template.get(section, {})
         existing_values = existing.get(section, {}) or existing.get("http_headers", {})
         if not isinstance(template_values, dict) or not isinstance(existing_values, dict):
@@ -167,6 +170,20 @@ def resolve(value: Any, mapping: dict[str, str], existing: Any = None) -> Any | 
     return value
 
 
+def same_origin(a: Any, b: Any) -> bool:
+    """True when two URLs share scheme, host and port (or either is unknown)."""
+    from urllib.parse import urlsplit
+    if not isinstance(a, str) or not isinstance(b, str) or not a or not b:
+        return True
+    try:
+        x, y = urlsplit(a), urlsplit(b)
+        default = {"http": 80, "https": 443}
+        return (x.scheme, x.hostname, x.port or default.get(x.scheme)) == (
+            y.scheme, y.hostname, y.port or default.get(y.scheme))
+    except ValueError:
+        return False
+
+
 def render_server(
     name: str,
     template: dict[str, Any],
@@ -185,6 +202,8 @@ def render_server(
         lines.append("")
         headers: dict[str, Any] = {}
         existing_headers = existing.get("headers", {}) or existing.get("http_headers", {})
+        if not same_origin(existing.get("url"), url):
+            existing_headers = {}  # old credentials must not follow a new endpoint
         for key, value in (template.get("headers") or {}).items():
             resolved = resolve(value, mapping, existing_headers.get(key))
             if resolved is not None:

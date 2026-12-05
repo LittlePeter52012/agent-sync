@@ -87,6 +87,14 @@ agent-sync verify --strict --scope managed
 自行发现或批准依赖升级。`agent-sync sync` 仍是直接从 Hub 分发到各目标的命令；
 `agent-sync doctor --runtime` 用于更广泛的本机健康检查。
 
+仅修复 Antigravity 的全局规则时，使用 `agent-sync rules --target antigravity`；
+该命令不写 Claude、Codex 或 Copilot。默认 `agent-sync rules` 仍同步所有规则目标。
+若生成的 `~/.gemini/GEMINI.md` 超过 Antigravity 单文件 24,000 字节限制，
+同步器保留其中的用户自有内容，将完整受管规则迁移到
+`~/.gemini/config/rules/agent-sync-*.md`，每个文件使用 `trigger: always_on`。
+迁移前原文件保存在 `~/.gemini/.agent-sync-backups/`，后续同步只清理带生成标记的
+旧模块；单条完整规则过大或同名文件属于用户时会停止，不会截断或覆盖。
+
 ## 支持的工具
 
 | 使用端 | Skills | 共享 MCP | 受管理规则 | 范围说明 |
@@ -182,7 +190,8 @@ agent-sync sync --from TOOL
 Gemini CLI、Gemini global、Antigravity App、Antigravity CLI 和 Antigravity IDE
 是不同的配置消费者。独立 Antigravity CLI 是 `agy`；名为 `antigravity` 的可执行文件
 可能只会启动桌面应用。Skills 保持为 Hub 支持的链接，MCP 合并会保留本地服务器和凭据，
-共享规则则使用单一全局 `GEMINI.md` 配置面。
+共享规则默认写入 `~/.gemini/GEMINI.md`，超过 24,000 字节时自动将完整受管规则拆分为
+Antigravity 的 `~/.gemini/config/rules/agent-sync-*.md`。
 
 </details>
 

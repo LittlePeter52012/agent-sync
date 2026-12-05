@@ -51,7 +51,8 @@ Commands:
                      Review and maintain exact MCP dependency pins
   skills [--force]   Symlink whitelist skills from hub to all tools
   mcp                Merge shared MCP into tool configs (keeps tool-only servers)
-  rules              Inject rule blocks into CLAUDE/AGENTS/GEMINI/Copilot
+  rules [--target antigravity]
+                     Inject all rules, or only Antigravity global rules
   hermes             Register ~/.agents/skills through Hermes external_dirs
   multica [--apply]  Check private Hub → Multica drift; mutate only with --apply
   deploy HOST [--apply]
@@ -60,7 +61,7 @@ Commands:
   list               Show whitelist and coverage matrix
   verify [--strict [--scope all|managed]]
                      Structural checks; strict also runs runtime doctor
-  test [--live]      Full evaluation suite (--live adds a real second `all` run)
+  test [--live]      Full evaluation suite (--live adds a real second 'all' run)
   status             Status overview
   doctor [--json] [--runtime] [--strict] [--scope all|managed]
                      Local capability, configuration, and runtime health report
@@ -186,11 +187,15 @@ case "$cmd" in
         ;;
     mcp)
         require_hub
+        if [ $# -gt 0 ]; then
+            echo "agent-sync mcp takes no options (no --dry-run yet); nothing changed." >&2
+            exit 2
+        fi
         bash "$SCRIPTS/sync-mcp.sh"
         ;;
     rules)
         require_hub
-        bash "$SCRIPTS/sync-rules.sh"
+        bash "$SCRIPTS/sync-rules.sh" "$@"
         ;;
     hermes)
         require_hub
@@ -209,6 +214,13 @@ case "$cmd" in
         ;;
     all)
         require_hub
+        for arg in "$@"; do
+            case "$arg" in
+                --force) ;;
+                *) echo "agent-sync all: unsupported option '$arg' (it would not apply to every stage); nothing changed." >&2
+                   exit 2 ;;
+            esac
+        done
         maybe_auto_update
         python3 "$SCRIPTS/mcp-deps.py" check --hub "$HUB" --cached --quiet || true
         run_full_sync "$@"
@@ -347,6 +359,31 @@ PY
             echo "Hub is not a git repository: $HUB" >&2
             exit 1
         fi
+        # Only push a Hub that is its own repository and whose actual push
+        # destination is a GitHub repository confirmed private.
+        if [ "$(cd "$(git rev-parse --show-toplevel)" && pwd -P)" != "$(pwd -P)" ]; then
+            echo "ERROR: Hub is inside another repository; refusing to stage or push." >&2
+            exit 1
+        fi
+        PUSH_URLS=$(git remote get-url --push --all origin 2>/dev/null || true)
+        if [ -z "$PUSH_URLS" ] || ! command -v gh >/dev/null 2>&1; then
+            echo "ERROR: could not confirm the Hub push destination is a private GitHub repository; nothing staged or pushed." >&2
+            exit 1
+        fi
+        while IFS= read -r PUSH_URL; do
+            case "$PUSH_URL" in
+                git@github.com:*) PUSH_SLUG="${PUSH_URL#git@github.com:}" ;;
+                ssh://git@github.com/*) PUSH_SLUG="${PUSH_URL#ssh://git@github.com/}" ;;
+                https://github.com/*) PUSH_SLUG="${PUSH_URL#https://github.com/}" ;;
+                *) PUSH_SLUG="" ;;
+            esac
+            PUSH_SLUG="${PUSH_SLUG%.git}"
+            if [ -z "$PUSH_SLUG" ] || \
+               [ "$(gh repo view "$PUSH_SLUG" --json isPrivate -q .isPrivate 2>/dev/null)" != "true" ]; then
+                echo "ERROR: push destination is not a confirmed private GitHub repository; nothing staged or pushed." >&2
+                exit 1
+            fi
+        done <<< "$PUSH_URLS"
         git add -A
         if git diff --cached --quiet; then
             echo "Nothing to commit"

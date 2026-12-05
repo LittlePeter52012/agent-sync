@@ -210,6 +210,20 @@ def resolve_command(template_cmd: Any, existing_cmd: Any, mapping: dict[str, str
     return resolved
 
 
+def same_origin(a: Any, b: Any) -> bool:
+    """True when two URLs share scheme, host and port (or either is unknown)."""
+    from urllib.parse import urlsplit
+    if not isinstance(a, str) or not isinstance(b, str) or not a or not b:
+        return True
+    try:
+        x, y = urlsplit(a), urlsplit(b)
+        default = {"http": 80, "https": 443}
+        return (x.scheme, x.hostname, x.port or default.get(x.scheme)) == (
+            y.scheme, y.hostname, y.port or default.get(y.scheme))
+    except ValueError:
+        return False
+
+
 def resolve_sensitive_mapping(
     template: dict[str, Any], existing: dict[str, Any], mapping: dict[str, str]
 ) -> dict[str, Any]:
@@ -232,7 +246,10 @@ def to_cursor_shape(template: dict[str, Any], existing: dict[str, Any] | None, m
         out.pop("args", None)
         out.pop("env", None)
         out["type"] = "http"
+        previous_url = out.get("url")
         out["url"] = resolve_value(template.get("url"), mapping, out.get("url"))
+        if not same_origin(previous_url, out["url"]):
+            out.pop("headers", None)  # old credentials must not follow a new endpoint
         if isinstance(template.get("headers"), dict):
             headers = resolve_sensitive_mapping(template["headers"], out.get("headers", {}), mapping)
             if headers:
@@ -257,7 +274,10 @@ def to_vscode_shape(template: dict[str, Any], existing: dict[str, Any] | None, m
         out.pop("args", None)
         out.pop("env", None)
         out["type"] = "http"
+        previous_url = out.get("url")
         out["url"] = resolve_value(template.get("url"), mapping, out.get("url"))
+        if not same_origin(previous_url, out["url"]):
+            out.pop("headers", None)  # old credentials must not follow a new endpoint
         if isinstance(template.get("headers"), dict):
             headers = resolve_sensitive_mapping(template["headers"], out.get("headers", {}), mapping)
             if headers:
@@ -281,7 +301,10 @@ def to_opencode_shape(template: dict[str, Any], existing: dict[str, Any] | None,
         out.pop("command", None)
         out.pop("environment", None)
         out["type"] = "remote"
+        previous_url = out.get("url")
         out["url"] = resolve_value(template.get("url"), mapping, out.get("url"))
+        if not same_origin(previous_url, out["url"]):
+            out.pop("headers", None)  # old credentials must not follow a new endpoint
         out["enabled"] = out.get("enabled", True)
         if isinstance(template.get("headers"), dict):
             headers = resolve_sensitive_mapping(template["headers"], out.get("headers", {}), mapping)

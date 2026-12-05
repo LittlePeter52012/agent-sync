@@ -121,10 +121,32 @@ else
 fi
 
 if git -C "$SYNC_HOME" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    if git -C "$SYNC_HOME" grep -nIE "$HISTORY_PII_RE|$TOKEN_RE" "$(git -C "$SYNC_HOME" rev-list --all)" -- . \
-        ':(exclude)scripts/privacy-audit.sh' ':(exclude)scripts/test-suite.sh' 2>/dev/null \
-        | head -3 | grep -q .; then
-        bad "tool git history may contain secrets/PII"
+    # Scan every commit separately; a scan error must not read as "clean".
+    pii_hits=0
+    token_hits=0
+    hist_err=0
+    if ! revs=$(git -C "$SYNC_HOME" rev-list --all 2>/dev/null) || [ -z "$revs" ]; then
+        hist_err=1
+    else
+        while IFS= read -r rev; do
+            for kind in token pii; do
+                if [ "$kind" = token ]; then re="$TOKEN_RE"; else re="$HISTORY_PII_RE"; fi
+                rc=0
+                git -C "$SYNC_HOME" grep -qIE "$re" "$rev" -- . \
+                    ':(exclude)scripts/privacy-audit.sh' ':(exclude)scripts/test-suite.sh' \
+                    ':(exclude)tests' 2>/dev/null || rc=$?
+                if [ "$rc" -eq 0 ]; then
+                    if [ "$kind" = token ]; then token_hits=$((token_hits+1)); else pii_hits=$((pii_hits+1)); fi
+                elif [ "$rc" -ne 1 ]; then hist_err=$((hist_err+1)); fi
+            done
+        done <<< "$revs"
+    fi
+    if [ "$hist_err" -gt 0 ]; then
+        bad "tool git history scan failed"
+    elif [ "$token_hits" -gt 0 ]; then
+        bad "tool git history: $token_hits commit(s) contain token-shaped strings outside tests"
+    elif [ "$pii_hits" -gt 0 ]; then
+        warn "tool git history: $pii_hits commit(s) contain personal paths (HEAD is clean; rewriting history is a separate decision)"
     else
         ok "tool git history clean"
     fi

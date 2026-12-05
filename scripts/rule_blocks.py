@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import NamedTuple
 
 
 MARKER_RE = re.compile(r"<!-- agent-sync:(begin|end):(.+) -->")
+ANTIGRAVITY_RULE_BYTE_LIMIT = 24_000
+ANTIGRAVITY_RULE_HEADER = (
+    "---\ntrigger: always_on\n"
+    "description: Agent rule synced by agent-sync from personal hub.\n"
+    "---\n\n<!-- agent-sync:generated:antigravity-global-rule -->\n\n"
+)
+ANTIGRAVITY_RETIRED_RULE_HEADER = ANTIGRAVITY_RULE_HEADER.replace(
+    "trigger: always_on\n", "trigger: manual\n", 1
+)
 
 
 class ManagedRuleBlock(NamedTuple):
@@ -126,3 +136,96 @@ def top_level_managed_blocks(
 ) -> list[ManagedRuleBlock]:
     """Compatibility wrapper returning only blocks."""
     return parse_managed_blocks(text, known_names).blocks
+
+
+_ANTIGRAVITY_PREFIX_READ_BYTES = 256
+
+
+def _read_antigravity_header_prefix(path: Path) -> bytes | None:
+    try:
+        with path.open("rb") as handle:
+            return handle.read(_ANTIGRAVITY_PREFIX_READ_BYTES).replace(b"\r\n", b"\n")
+    except OSError:
+        return None
+
+
+def antigravity_rule_files(home: Path) -> list[Path]:
+    """Return only modular global rules carrying our generated header."""
+    directory = home / ".gemini" / "config" / "rules"
+    headers = (
+        ANTIGRAVITY_RULE_HEADER.encode("utf-8"),
+        ANTIGRAVITY_RETIRED_RULE_HEADER.encode("utf-8"),
+    )
+    found: list[Path] = []
+    for path in sorted(directory.glob("agent-sync-*.md")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        prefix = _read_antigravity_header_prefix(path)
+        if prefix is not None and prefix.startswith(headers):
+            found.append(path)
+    return found
+
+
+def unlink_if_retired_antigravity_rule(path: Path) -> bool:
+    """Remove a modular rule file only if it is still an exact retired stub."""
+    if path.is_symlink() or not path.is_file():
+        return False
+    if path.read_bytes() != ANTIGRAVITY_RETIRED_RULE_HEADER.encode("utf-8"):
+        return False
+    path.unlink()
+    return True
+
+
+def parse_rule_target(
+    target: Path,
+    known_names: set[str],
+) -> ManagedRuleParse | None:
+    """Read each rule file independently, including modular Gemini outputs."""
+    is_gemini = target.name == "GEMINI.md" and target.parent.name == ".gemini"
+    paths = [target] if target.is_file() else []
+    if is_gemini:
+        paths.extend(antigravity_rule_files(target.parent.parent))
+    if not paths:
+        return None
+    blocks: list[ManagedRuleBlock] = []
+    issues: list[StructuralIssue] = []
+    for path in paths:
+        with path.open("r", encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        module_names = known_names
+        if is_gemini and path != target:
+            module_names = known_names | {
+                match.group(2) for match in MARKER_RE.finditer(text)
+            }
+        parsed = parse_managed_blocks(text, module_names)
+        blocks.extend(parsed.blocks)
+        issues.extend(parsed.issues)
+        issues.extend(
+            StructuralIssue("stale-rule", block.name, block.start)
+            for block in parsed.blocks
+            if block.name not in known_names
+        )
+        if is_gemini and path != target:
+            normalized = text.replace("\r\n", "\n")
+            if normalized.startswith(ANTIGRAVITY_RETIRED_RULE_HEADER):
+                if normalized != ANTIGRAVITY_RETIRED_RULE_HEADER:
+                    issues.append(
+                        StructuralIssue(
+                            "inactive-rule",
+                            parsed.blocks[0].name if parsed.blocks else path.name,
+                            parsed.blocks[0].start if parsed.blocks else 0,
+                        )
+                    )
+            elif normalized.startswith(ANTIGRAVITY_RULE_HEADER):
+                if len(parsed.blocks) != 1 or (
+                    normalized
+                    != ANTIGRAVITY_RULE_HEADER
+                    + parsed.blocks[0].text.replace("\r\n", "\n")
+                    + "\n"
+                ):
+                    issues.append(
+                        StructuralIssue("unexpected-module-content", path.name, 0)
+                    )
+        if is_gemini and len(text.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT:
+            issues.append(StructuralIssue("oversize-file", path.name, 0))
+    return ManagedRuleParse(blocks, issues)

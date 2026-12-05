@@ -7,3 +7,7 @@ __pycache__/
 *.swp
 .env
 secrets.json
+
+.pytest_cache/
+.env.*
+!.env.example
