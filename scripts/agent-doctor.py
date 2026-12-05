@@ -26,7 +26,7 @@ from config_inventory import (
 )
 from rule_blocks import (
     build_managed_block,
-    parse_managed_blocks,
+    parse_rule_target,
     source_marker_issues,
 )
 from sync_hermes import HUB_SKILLS as HERMES_HUB_SKILLS
@@ -1541,14 +1541,9 @@ def rule_findings() -> list[dict[str, str]]:
     target_parses = {}
     invalid_targets: set[Path] = set()
     for target in targets:
-        if not target.exists():
-            target_parses[target] = None
-            continue
-        with target.open("r", encoding="utf-8", newline="") as handle:
-            text = handle.read()
-        parsed = parse_managed_blocks(text, names)
+        parsed = parse_rule_target(target, names)
         target_parses[target] = parsed
-        if parsed.issues:
+        if parsed is not None and parsed.issues:
             invalid_targets.add(target)
             findings.append(
                 make_finding(

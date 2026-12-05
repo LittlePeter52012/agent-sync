@@ -70,8 +70,8 @@ class PrivacyBoundaryTests(unittest.TestCase):
     def test_audit_discovers_repository_names_instead_of_hardcoding_owner(self):
         text = AUDIT.read_text(encoding="utf-8")
 
-        self.assertNotIn("LittlePeter52012/agent-sync", text)
-        self.assertNotIn("LittlePeter52012/agent-hub", text)
+        # Owner/repo slugs must be discovered from git remotes, never written in.
+        self.assertNotRegex(text, r"[A-Za-z0-9-]+/agent-(sync|hub)\b(?!\.)")
 
     def test_design_declares_public_generic_diagram_and_private_hub_data(self):
         text = DESIGN.read_text(encoding="utf-8")

@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
+LOCAL_USER = Path.home().name.lower()
 REPO = Path(__file__).resolve().parents[1]
 HERO_ASSETS = (
     REPO / "assets/readme/agent-sync-hero-light.svg",
@@ -35,7 +36,7 @@ class ReadmeContractTests(unittest.TestCase):
                 self.assertNotIn('href="http', lowered)
                 self.assertNotIn("href='http", lowered)
                 self.assertNotIn("/users/", lowered)
-                self.assertNotIn("slavatang", lowered)
+                self.assertNotIn(LOCAL_USER, lowered)
                 self.assertIn("agent-sync", text)
                 self.assertIn("Private Hub", text)
                 self.assertIn("Skills · MCP · Rules · Ownership", text)
@@ -53,7 +54,7 @@ class ReadmeContractTests(unittest.TestCase):
                 self.assertIn(command, text)
         lowered = text.lower()
         self.assertNotIn("/users/", lowered)
-        self.assertNotIn("slavatang", lowered)
+        self.assertNotIn(LOCAL_USER, lowered)
 
     def test_chinese_readme_is_complete_and_reciprocal(self):
         """Catch missing translation, broken reciprocity, or divergent examples."""
@@ -70,7 +71,7 @@ class ReadmeContractTests(unittest.TestCase):
                 self.assertIn(command, chinese)
         lowered = chinese.lower()
         self.assertNotIn("/users/", lowered)
-        self.assertNotIn("slavatang", lowered)
+        self.assertNotIn(LOCAL_USER, lowered)
 
     def test_local_readme_links_resolve(self):
         """Catch broken local links without requiring network access."""

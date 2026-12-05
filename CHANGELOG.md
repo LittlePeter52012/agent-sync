@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.15.0 — 2026-12-05
+
+- `agent-sync rules --target antigravity` updates only Antigravity's global
+  rules. When the generated `GEMINI.md` would exceed Antigravity's 24,000-byte
+  limit, full rules move to `~/.gemini/config/rules/agent-sync-*.md` after a
+  backup; nothing is truncated and unmanaged files are not overwritten. The
+  backup directory is created private (`0700`).
+- Security: an HTTP MCP whose URL moves to a different scheme, host or port no
+  longer keeps the previous endpoint's headers, so old credentials are not sent
+  to a new service.
+- Security: `agent-sync push` stages nothing unless the Hub is its own
+  repository and its actual push URL is a GitHub repository confirmed private.
+- `agent-sync all` and `agent-sync mcp` reject options they cannot honour
+  (such as `--dry-run`) before writing anything, instead of ignoring them.
+- The privacy audit now scans each commit separately and reports a failed
+  history scan as a failure instead of "clean".
+- `agent-sync --help` no longer prints a shell error.
+- Add `SECURITY.md` and a GitHub Actions test workflow (macOS and Linux).
+
 ## 1.14.0 — 2026-10-19
 
 - Add a host-local policy, `~/.config/agent-sync/host-policy.json`, that

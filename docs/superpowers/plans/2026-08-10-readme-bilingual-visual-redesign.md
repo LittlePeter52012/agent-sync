@@ -70,7 +70,7 @@ class ReadmeContractTests(unittest.TestCase):
                 self.assertNotIn('href="http', lowered)
                 self.assertNotIn("href='http", lowered)
                 self.assertNotIn("/users/", lowered)
-                self.assertNotIn("slavatang", lowered)
+                self.assertNotIn(LOCAL_USER, lowered)
                 self.assertIn("agent-sync", text)
                 self.assertIn("Private Hub", text)
 

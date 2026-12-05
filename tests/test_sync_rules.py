@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -62,9 +63,9 @@ class SyncRulesTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
 
-    def run_sync(self, check=True):
+    def run_sync(self, *args, check=True):
         return subprocess.run(
-            ["bash", str(SYNC_RULES)],
+            ["bash", str(SYNC_RULES), *args],
             cwd=self.root,
             env=os.environ
             | {
@@ -129,6 +130,379 @@ class SyncRulesTests(unittest.TestCase):
         self.run_sync()
 
         self.assertEqual(self.aggregate_bytes(), first)
+
+    def initialize_large_gemini_rules(self):
+        for name in self.rule_text:
+            self.rule_text[name] = f"[{name}]\n" + "规则" * 2300 + "\n"
+            (self.rules / f"{name}.md").write_text(
+                self.rule_text[name], encoding="utf-8"
+            )
+        preface = "User rules.\nKeep this local preference.\n\n"
+        legacy = preface + "\n\n".join(
+            rule_blocks.build_managed_block(name, content, True)
+            for name, content in self.rule_text.items()
+        ) + "\n"
+        self.initialize_aggregate_targets(legacy)
+        return preface, legacy.encode("utf-8")
+
+    def verify_rules(self):
+        env = os.environ | {
+            "HOME": str(self.home),
+            "AGENT_HUB_ROOT": str(self.hub),
+        }
+        verify = subprocess.run(
+            ["bash", str(VERIFY_ALL)], cwd=self.root, env=env,
+            text=True, capture_output=True,
+        )
+        doctor = subprocess.run(
+            ["python3", str(DOCTOR), "--json"], cwd=self.root, env=env,
+            text=True, capture_output=True, check=True,
+        )
+        messages = "\n".join(
+            finding["message"]
+            for finding in json.loads(doctor.stdout)["findings"]
+        )
+        return verify, messages
+
+    def rule_output_bytes(self):
+        paths = [self.home / relative for relative in AGGREGATE_TARGETS]
+        for directory in (".copilot/instructions", ".gemini/config/rules", ".gemini/.agent-sync-backups"):
+            paths.extend((self.home / directory).glob("*"))
+        return {str(path): path.read_bytes() for path in paths if path.is_file()}
+
+    def test_oversize_gemini_migrates_complete_blocks_with_recovery_backup(self):
+        preface, original = self.initialize_large_gemini_rules()
+
+        self.run_sync()
+
+        gemini = self.home / ".gemini" / "GEMINI.md"
+        self.assertEqual(gemini.read_bytes(), preface.encode("utf-8"))
+        modules = rule_blocks.antigravity_rule_files(self.home)
+        self.assertEqual(len(modules), len(self.rule_text))
+        for module in modules:
+            data = module.read_bytes()
+            self.assertLessEqual(len(data), 24_000)
+            self.assertTrue(data.startswith(b"---\ntrigger: always_on\n"))
+            parsed = rule_blocks.parse_managed_blocks(
+                data.decode("utf-8"), set(self.rule_text)
+            )
+            self.assertEqual(len(parsed.blocks), 1)
+            self.assertFalse(parsed.issues)
+            block = parsed.blocks[0]
+            self.assertEqual(block.text, rule_blocks.build_managed_block(
+                block.name, self.rule_text[block.name], True
+            ))
+        backups = list((self.home / ".gemini" / ".agent-sync-backups").glob("*.bak"))
+        self.assertEqual([path.read_bytes() for path in backups], [original])
+        for relative in AGGREGATE_TARGETS[:2]:
+            text = (self.home / relative).read_text()
+            self.assertEqual(text.encode("utf-8"), original)
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced rule", messages)
+        self.assertNotIn("synced-rule", messages)
+        first = self.rule_output_bytes()
+        self.run_sync()
+        self.assertEqual(self.rule_output_bytes(), first)
+
+    def test_modular_gemini_removes_only_generated_retired_rules(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        directory = self.home / ".gemini" / "config" / "rules"
+        manual = directory / "agent-sync-user.md"
+        manual.write_text("---\ntrigger: always_on\n---\nUser rule.\n")
+        (self.rules / "beta.md").unlink()
+
+        self.run_sync()
+
+        self.assertFalse((directory / "agent-sync-beta.md").exists())
+        self.assertTrue((directory / "agent-sync-alpha.md").exists())
+        self.assertEqual(manual.read_text(), "---\ntrigger: always_on\n---\nUser rule.\n")
+        self.assertNotIn("agent-sync:begin:", (self.home / ".gemini/GEMINI.md").read_text())
+        first = self.rule_output_bytes()
+        self.run_sync()
+        self.assertEqual(self.rule_output_bytes(), first)
+
+    def test_antigravity_target_updates_only_gemini_and_rejects_unknown_targets(self):
+        self.initialize_large_gemini_rules()
+        copilot = self.home / ".copilot/instructions/user.instructions.md"
+        copilot.parent.mkdir(parents=True)
+        copilot.write_text("User Copilot instructions.\n")
+        untouched = [self.home / relative for relative in AGGREGATE_TARGETS[:2]] + [copilot]
+        before = {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in untouched}
+        env = os.environ | {"HOME": str(self.home), "AGENT_HUB_ROOT": str(self.hub)}
+        result = subprocess.run(
+            [str(REPO / "bin/agent-sync"), "rules", "--target", "antigravity"],
+            env=env, cwd=self.root, text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(rule_blocks.antigravity_rule_files(self.home)), 2)
+        self.assertEqual(
+            {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in untouched},
+            before,
+        )
+        self.assertEqual(list(copilot.parent.iterdir()), [copilot])
+        for args in (("--target", "unknown"), ("--target",), ("--target", "all"), ("--bad", "antigravity")):
+            before = self.rule_output_bytes()
+            result = self.run_sync(*args, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Usage:", result.stderr)
+            self.assertEqual(self.rule_output_bytes(), before)
+
+    def test_modular_gemini_does_not_require_a_standalone_global_file(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        (self.home / ".gemini/GEMINI.md").unlink()
+
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced rule", messages)
+        self.assertNotIn("GEMINI.md", messages)
+        self.run_sync()
+        self.assertEqual(len(rule_blocks.antigravity_rule_files(self.home)), 2)
+
+    def test_modular_gemini_refuses_a_user_owned_filename_collision(self):
+        self.initialize_large_gemini_rules()
+        collision = self.home / ".gemini/config/rules/agent-sync-alpha.md"
+        collision.parent.mkdir(parents=True)
+        collision.write_text("---\ntrigger: always_on\n---\nUser rule.\n")
+        before = self.rule_output_bytes()
+
+        result = self.run_sync(check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("refusing to overwrite non-managed rule", result.stderr)
+        self.assertEqual(self.rule_output_bytes(), before)
+
+    def test_retiring_a_module_is_part_of_the_output_transaction(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        retired = self.home / ".gemini/config/rules/agent-sync-beta.md"
+        retired.chmod(0o444)
+        (self.rules / "beta.md").unlink()
+        before = self.rule_output_bytes()
+
+        result = self.run_sync(check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("output transaction failed", result.stderr)
+        self.assertEqual(self.rule_output_bytes(), before)
+        retired.chmod(0o644)
+
+    def test_verify_and_doctor_reject_an_old_active_retired_module(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        retired = self.home / ".gemini/config/rules/agent-sync-beta.md"
+        old_data = retired.read_bytes()
+        (self.rules / "beta.md").unlink()
+        self.run_sync()
+        retired.write_bytes(old_data)
+
+        verify, messages = self.verify_rules()
+
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("structural rule error in Gemini", verify.stdout)
+        self.assertIn("Structural synced-rule error in GEMINI.md", messages)
+
+    def test_verify_and_doctor_reject_a_current_block_in_a_manual_module(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        module = self.home / ".gemini/config/rules/agent-sync-alpha.md"
+        data = module.read_text(encoding="utf-8")
+        module.write_text(
+            data.replace("trigger: always_on\n", "trigger: manual\n", 1),
+            encoding="utf-8",
+        )
+        self.assertIn(module, rule_blocks.antigravity_rule_files(self.home))
+
+        verify, messages = self.verify_rules()
+
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("structural rule error in Gemini", verify.stdout)
+        self.assertIn("Structural synced-rule error in GEMINI.md", messages)
+        self.run_sync()
+        self.assertTrue(
+            module.read_bytes().startswith(b"---\ntrigger: always_on\n")
+        )
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced-rule", messages)
+        self.assertNotIn("GEMINI.md", messages)
+
+    def test_modular_gemini_sync_does_not_recreate_a_deleted_global_file(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        gemini = self.home / ".gemini/GEMINI.md"
+        gemini.unlink()
+
+        self.run_sync()
+
+        self.assertFalse(gemini.exists())
+        self.assertEqual(len(rule_blocks.antigravity_rule_files(self.home)), 2)
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced rule", messages)
+        self.assertNotIn("GEMINI.md", messages)
+
+    def test_retired_module_cleanup_does_not_unlink_restored_active_rule(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        module = self.home / ".gemini/config/rules/agent-sync-beta.md"
+        active_bytes = module.read_bytes()
+        self.assertFalse(rule_blocks.unlink_if_retired_antigravity_rule(module))
+        self.assertTrue(module.exists())
+        self.assertEqual(module.read_bytes(), active_bytes)
+
+        symlink = self.home / ".gemini/config/rules/agent-sync-link.md"
+        symlink.symlink_to(module)
+        self.assertFalse(rule_blocks.unlink_if_retired_antigravity_rule(symlink))
+        self.assertTrue(symlink.is_symlink())
+        symlink.unlink()
+
+        module.write_text(rule_blocks.ANTIGRAVITY_RETIRED_RULE_HEADER, encoding="utf-8")
+        self.assertTrue(rule_blocks.unlink_if_retired_antigravity_rule(module))
+        self.assertFalse(module.exists())
+
+    def test_modular_gemini_backup_fails_closed_on_corrupt_or_symlink_and_protects_restored_file(self):
+        _preface, original = self.initialize_large_gemini_rules()
+        digest = hashlib.sha256(original).hexdigest()[:16]
+        backup = (
+            self.home
+            / ".gemini"
+            / ".agent-sync-backups"
+            / f"GEMINI.md.before-modular-{digest}.bak"
+        )
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_bytes(b"corrupted-partial-backup")
+        before = self.tree_snapshot()
+
+        corrupt_result = self.run_sync(check=False)
+        self.assertNotEqual(corrupt_result.returncode, 0)
+        self.assertIn("invalid recovery backup", corrupt_result.stderr)
+        self.assertEqual(self.tree_snapshot(), before)
+
+        backup.unlink()
+        decoy = self.root / "decoy.bak"
+        decoy.write_bytes(original)
+        backup.symlink_to(decoy)
+        before_symlink = self.tree_snapshot()
+
+        symlink_result = self.run_sync(check=False)
+        self.assertNotEqual(symlink_result.returncode, 0)
+        self.assertIn("invalid recovery backup", symlink_result.stderr)
+        self.assertEqual(self.tree_snapshot(), before_symlink)
+
+        backup.unlink()
+        self.run_sync()
+        self.assertEqual(backup.read_bytes(), original)
+
+        # Restoring a modified legacy GEMINI.md while modules already exist must also back up before stripping.
+        restored = b"Restored user preface.\n\n" + original
+        restored_digest = hashlib.sha256(restored).hexdigest()[:16]
+        restored_backup = (
+            self.home
+            / ".gemini"
+            / ".agent-sync-backups"
+            / f"GEMINI.md.before-modular-{restored_digest}.bak"
+        )
+        (self.home / ".gemini/GEMINI.md").write_bytes(restored)
+        self.run_sync()
+        self.assertTrue(restored_backup.is_file())
+        self.assertEqual(restored_backup.read_bytes(), restored)
+
+    def test_verify_and_doctor_reject_unmarked_stray_body_in_generated_modules(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        alpha = self.home / ".gemini/config/rules/agent-sync-alpha.md"
+        original_alpha = alpha.read_text(encoding="utf-8")
+
+        # 1. always_on header with stray prose outside the managed block
+        alpha.write_text(original_alpha + "Stray unmanaged instruction.\n", encoding="utf-8")
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("structural rule error in Gemini", verify.stdout)
+        self.assertIn("Structural synced-rule error in GEMINI.md", messages)
+
+        # 2. always_on header with no managed block at all (unmarked stray body)
+        alpha.write_text(
+            rule_blocks.ANTIGRAVITY_RULE_HEADER + "Only stray prose.\n",
+            encoding="utf-8",
+        )
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("structural rule error in Gemini", verify.stdout)
+        self.assertIn("Structural synced-rule error in GEMINI.md", messages)
+
+        # 3. retired manual header with stray unmarked prose (no block)
+        alpha.write_text(original_alpha, encoding="utf-8")
+        stray_retired = self.home / ".gemini/config/rules/agent-sync-old.md"
+        stray_retired.write_text(
+            rule_blocks.ANTIGRAVITY_RETIRED_RULE_HEADER + "Leftover prose.\n",
+            encoding="utf-8",
+        )
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("structural rule error in Gemini", verify.stdout)
+        self.assertIn("Structural synced-rule error in GEMINI.md", messages)
+
+    def test_antigravity_module_scan_handles_crlf_headers_and_unreadable_foreign_files(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        beta = self.home / ".gemini/config/rules/agent-sync-beta.md"
+        beta.write_bytes(beta.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertIn(beta, rule_blocks.antigravity_rule_files(self.home))
+
+        foreign = self.home / ".gemini/config/rules/agent-sync-notes.md"
+        foreign.write_text("Private note.\n", encoding="utf-8")
+        foreign.chmod(0o000)
+        self.addCleanup(lambda: foreign.exists() and foreign.chmod(0o644))
+
+        self.assertNotIn(foreign, rule_blocks.antigravity_rule_files(self.home))
+        (self.rules / "beta.md").unlink()
+        self.run_sync()
+        self.assertFalse(beta.exists())
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("GEMINI.md", messages)
+
+    def test_modular_gemini_enforces_the_utf8_byte_limit_without_splitting_blocks(self):
+        self.initialize_large_gemini_rules()
+        header = rule_blocks.ANTIGRAVITY_RULE_HEADER
+        overhead = len((header + rule_blocks.build_managed_block("alpha", "A", True) + "\n").encode()) - 1
+        source = "A" * (24_000 - overhead)
+        (self.rules / "alpha.md").write_text(source)
+        self.run_sync()
+        module = self.home / ".gemini/config/rules/agent-sync-alpha.md"
+        self.assertEqual(len(module.read_bytes()), 24_000)
+        before = self.tree_snapshot()
+        (self.rules / "alpha.md").write_text(source + "雪")
+
+        result = self.run_sync(check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("as a complete block", result.stderr)
+        self.assertEqual(self.tree_snapshot(), before)
+
+    def test_verify_and_doctor_detect_modular_drift_duplicates_and_missing_rules(self):
+        self.initialize_large_gemini_rules()
+        self.run_sync()
+        module = self.home / ".gemini/config/rules/agent-sync-alpha.md"
+        original = module.read_text()
+        module.write_text(original.replace(self.rule_text["alpha"], "Drifted body.\n", 1))
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("Drifted synced rule in GEMINI.md: alpha.md", messages)
+        module.write_text(original)
+        gemini = self.home / ".gemini/GEMINI.md"
+        gemini.write_text(rule_blocks.build_managed_block("alpha", self.rule_text["alpha"], True))
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("Missing or duplicate synced rule in GEMINI.md: alpha.md", messages)
+        gemini.write_text("User rules.\n")
+        module.unlink()
+        verify, messages = self.verify_rules()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn("Missing or duplicate synced rule in GEMINI.md: alpha.md", messages)
 
     def test_aggregate_rules_preserve_prose_and_canonicalize_legacy_separators(self):
         alpha = self.rule_text["alpha"]
