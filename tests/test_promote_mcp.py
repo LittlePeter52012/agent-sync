@@ -1,10 +1,16 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Optional
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -275,6 +281,25 @@ class PromoteMcpTests(unittest.TestCase):
         backups = list((self.hub / ".sync-backups").glob("*/mcp/shared-servers.json"))
         self.assertEqual(len(backups), 1)
 
+    def test_promotion_updates_case_without_retiring_the_active_server(self):
+        self.write_vscode_profile(
+            "paper",
+            {"Shared": {"command": "old-command", "args": ["--old"],
+                        "env": {"TOKEN": "${SOURCE_TOKEN}"}}},
+        )
+        retired = self.hub / "mcp" / "retired-servers.json"
+        retired.write_text(json.dumps({"retiredServers": ["SHARED", "old-shared"]}))
+
+        result = self.run_promote("--yes")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("修改: Shared", result.stdout)
+        self.assertIn("删除: retire-me\n", result.stdout)
+        servers = json.loads(self.canonical.read_text())["mcpServers"]
+        self.assertEqual(servers["Shared"]["env"], {"TOKEN": "${TOKEN}"})
+        self.assertEqual(json.loads(retired.read_text())["retiredServers"],
+                         ["old-shared", "retire-me"])
+
     def test_prune_removes_only_retired_names_from_json_and_codex(self):
         retired = self.hub / "mcp" / "retired-servers.json"
         retired.write_text(json.dumps({"retiredServers": ["old-shared"]}), encoding="utf-8")
@@ -294,9 +319,9 @@ class PromoteMcpTests(unittest.TestCase):
         codex = self.home / ".codex" / "config.toml"
         codex.parent.mkdir(parents=True)
         codex.write_text(
-            '[mcp_servers.old-shared]\ncommand = "old"\n\n'
-            '[mcp_servers.old-shared.env]\nTOKEN = "secret"\n\n'
-            '[features]\nweb_search = true\n\n'
+            '[mcp_servers.old-shared] # retired\ncommand = "old"\n\n'
+            '[mcp_servers.old-shared.env] # retired settings\nTOKEN = "secret"\n\n'
+            '[features] # keep this table\nweb_search = true\n\n'
             '[mcp_servers.tool-only]\ncommand = "keep"\n',
             encoding="utf-8",
         )
@@ -500,6 +525,51 @@ class PromoteMcpTests(unittest.TestCase):
         self.assertIn("web_search = true", text)
         self.assertNotIn("old-command", text)
 
+    def test_codex_merge_recognizes_commented_table_boundaries(self):
+        target = self.hub / "config.toml"
+        target.write_text(
+            '[mcp_servers.shared] # managed server\ncommand = "old"\n'
+            'startup_timeout_sec = 120\n\n'
+            '[[unmanaged]] # keep this array table\nlabel = "keep"\n\n'
+            '[mcp_servers.shared.env] # local values\nTOKEN = "fixture-token"\n\n'
+            '[features] # keep this table\nhooks = true\n',
+            encoding="utf-8",
+        )
+
+        result = subprocess.run(
+            [sys.executable, str(MERGE_CODEX), str(self.canonical), str(target)],
+            text=True,
+            capture_output=True,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = target.read_text()
+        self.assertEqual(output.count("[mcp_servers.shared]"), 1)
+        self.assertEqual(output.count("[mcp_servers.shared.env]"), 1)
+        self.assertIn('[[unmanaged]] # keep this array table\nlabel = "keep"', output)
+        self.assertIn('[features] # keep this table\nhooks = true', output)
+        self.assertIn('TOKEN = "fixture-token"', output)
+        if tomllib:
+            parsed = tomllib.loads(output)
+            self.assertEqual(parsed["unmanaged"], [{"label": "keep"}])
+            self.assertEqual(parsed["mcp_servers"]["shared"]["startup_timeout_sec"], 120)
+
+    @unittest.skipUnless(tomllib, "TOML validation requires Python 3.11+")
+    def test_codex_merge_does_not_replace_target_with_invalid_toml(self):
+        target = self.hub / "config.toml"
+        original = b'[features]\nhooks =\n'
+        target.write_bytes(original)
+
+        result = subprocess.run(
+            [sys.executable, str(MERGE_CODEX), str(self.canonical), str(target)],
+            text=True,
+            capture_output=True,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid TOML", result.stderr)
+        self.assertEqual(target.read_bytes(), original)
+
     def test_codex_merge_replaces_stale_absolute_command_when_command_changes(self):
         canonical = self.hub / "mcp" / "merge-codex.json"
         canonical.write_text(
@@ -643,6 +713,43 @@ class PromoteMcpTests(unittest.TestCase):
         self.assertNotIn("old-shared", servers)
         self.assertIn("tool-only", servers)
         self.assertIn("shared", servers)
+
+    def test_sync_mcp_preserves_active_servers_with_retired_case_variants(self):
+        retired = self.hub / "mcp" / "retired-servers.json"
+        retired.write_text(json.dumps({"retiredServers": ["SHARED", "old-shared"]}))
+        cursor = self.home / ".cursor" / "mcp.json"
+        codex = self.home / ".codex" / "config.toml"
+        claude = self.home / ".claude.json"
+        local_config = {
+            "command": "old-command",
+            "args": ["--old"],
+            "env": {"TOKEN": "fixture-token"},
+            "cwd": "/fixture-local",
+        }
+        for target in (cursor, claude):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps({"mcpServers": {
+                "shared": local_config, "old-shared": {"command": "old"},
+            }}))
+        codex.parent.mkdir()
+        codex.write_text(
+            '[mcp_servers.shared]\ncommand = "old-command"\n'
+            'startup_timeout_sec = 120\n[mcp_servers.shared.env]\n'
+            'TOKEN = "codex-fixture-token"\n\n'
+            '[mcp_servers.old-shared]\ncommand = "old"\n',
+        )
+
+        for _ in range(2):
+            result = self.run_agent_sync("mcp")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for target in (cursor, claude):
+                with self.subTest(target=target.name):
+                    servers = json.loads(target.read_text())["mcpServers"]
+                    self.assertEqual(servers["shared"]["cwd"], "/fixture-local")
+                    self.assertNotIn("old-shared", servers)
+            self.assertIn("startup_timeout_sec = 120", codex.read_text())
+            self.assertIn('TOKEN = "codex-fixture-token"', codex.read_text())
+            self.assertNotIn("[mcp_servers.old-shared]", codex.read_text())
 
     def test_post_sync_doctor_reports_explicit_hub_plugin_conflict(self):
         self.canonical.write_text(

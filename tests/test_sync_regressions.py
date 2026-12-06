@@ -12,6 +12,7 @@ from unittest import mock
 
 
 REPO = Path(__file__).resolve().parents[1]
+ENTRYPOINT = REPO / "bin" / "agent-sync"
 SYNC_SKILLS = REPO / "scripts" / "sync-skills.sh"
 SYNC_RULES = REPO / "scripts" / "sync-rules.sh"
 MERGE_CODEX = REPO / "scripts" / "merge-mcp-codex.py"
@@ -93,6 +94,43 @@ class SyncRegressionTests(unittest.TestCase):
 
         link = self.home / ".claude" / "skills" / "dropped-skill"
         self.assertFalse(os.path.lexists(link))
+
+    def test_empty_skill_allowlist_retires_existing_links_without_creating_targets(self):
+        manifest = self.hub / "manifest.yaml"
+        manifest.write_text("skills: []\n", encoding="utf-8")
+        (self.hub / "mcp").mkdir()
+        (self.hub / "mcp" / "shared-servers.json").write_text(
+            '{"mcpServers": {}}\n', encoding="utf-8"
+        )
+
+        self.run_script(str(ENTRYPOINT), "skills")
+        self.assertEqual(list(self.home.iterdir()), [])
+
+        self.write_manifest("kept-skill")
+        self.run_script(str(ENTRYPOINT), "skills")
+        codex = self.home / ".codex" / "skills"
+        active = codex / "kept-skill"
+        user_link = codex / "my-link"
+        user_link.symlink_to(self.hub / "skills" / "kept-skill")
+        self.assertTrue(active.is_symlink())
+
+        manifest.write_text("skills: [kept-skill]\n", encoding="utf-8")
+        self.run_script(str(ENTRYPOINT), "skills")
+        self.assertTrue(active.is_symlink())
+
+        manifest.write_text("skills: []\n", encoding="utf-8")
+        drift = subprocess.run(
+            [str(ENTRYPOINT), "verify"], env=self.env, capture_output=True, text=True
+        )
+        self.assertNotEqual(drift.returncode, 0)
+        self.assertIn("kept-skill stale Hub link", drift.stdout)
+        self.run_script(str(ENTRYPOINT), "skills", "--dry-run")
+        self.assertTrue(active.is_symlink())
+
+        self.run_script(str(ENTRYPOINT), "skills")
+        self.assertFalse(active.is_symlink())
+        self.assertTrue(user_link.is_symlink())
+        self.run_script(str(ENTRYPOINT), "verify")
 
     def test_skills_dry_run_changes_nothing(self):
         self.run_script("bash", str(SYNC_SKILLS))

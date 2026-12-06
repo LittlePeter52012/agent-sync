@@ -279,18 +279,19 @@ def read_canonical(path: Path) -> dict[str, dict[str, Any]]:
 
 
 def build_plan(old: dict[str, Any], new: dict[str, Any]) -> dict[str, list[str]]:
-    old_names = set(old)
-    new_names = set(new)
-    return {
-        "added": sorted(new_names - old_names, key=str.lower),
-        "changed": sorted(
-            (name for name in old_names & new_names if old[name] != new[name]), key=str.lower
-        ),
-        "removed": sorted(old_names - new_names, key=str.lower),
-        "unchanged": sorted(
-            (name for name in old_names & new_names if old[name] == new[name]), key=str.lower
-        ),
-    }
+    old_names = {name.lower(): name for name in old}
+    new_names = {name.lower() for name in new}
+    plan: dict[str, list[str]] = {"added": [], "changed": [], "removed": [], "unchanged": []}
+    plan["removed"] = sorted((name for name in old if name.lower() not in new_names), key=str.lower)
+    for name in sorted(new, key=str.lower):
+        old_name = old_names.get(name.lower())
+        if old_name is None:
+            plan["added"].append(name)
+        elif old_name != name or old[old_name] != new[name]:
+            plan["changed"].append(name)
+        else:
+            plan["unchanged"].append(name)
+    return plan
 
 
 def read_retired(path: Path) -> set[str]:
@@ -340,7 +341,8 @@ def apply_promotion(
     retired_path = hub / "mcp" / "retired-servers.json"
     retired = read_retired(retired_path)
     retired.update(plan["removed"])
-    retired.difference_update(servers)
+    active_names = {name.lower() for name in servers}
+    retired = {name for name in retired if name.lower() not in active_names}
     atomic_json(canonical_path, {"mcpServers": servers})
     atomic_json(retired_path, {"retiredServers": sorted(retired, key=str.lower)})
 
@@ -376,8 +378,9 @@ def main() -> int:
         label, raw_servers = load_source(args.source, args.home)
         canonical_path = args.hub / "mcp" / "shared-servers.json"
         old_servers = read_canonical(canonical_path)
+        old_configs = {name.lower(): cfg for name, cfg in old_servers.items()}
         servers = {
-            name: sanitize_server(name, cfg, old_servers.get(name, {}))
+            name: sanitize_server(name, cfg, old_configs.get(name.lower(), {}))
             for name, cfg in raw_servers.items()
         }
         plan = build_plan(old_servers, servers)

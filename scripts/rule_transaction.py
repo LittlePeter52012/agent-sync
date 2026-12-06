@@ -484,6 +484,7 @@ def _rollback_new(entry: _Entry) -> bool:
 def publish_outputs(
     outputs: Iterable[tuple[Path, bytes]],
     *,
+    validate_original: Callable[[Path, bytes | None], None] | None = None,
     replace: Callable[[os.PathLike[str], os.PathLike[str]], None] | None = None,
     utime=None,
     rollback_replace=None,
@@ -558,6 +559,8 @@ def publish_outputs(
                     destination.name,
                     _identity(metadata),
                 )
+            if validate_original is not None:
+                validate_original(destination, original_data)
             stage = _stage_file(
                 parent,
                 ".agent-sync-rule-stage-",

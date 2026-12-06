@@ -65,7 +65,8 @@ agent-sync init
 **可选：让 Claude Code 来操作。** 本仓库同时是一个 Claude Code 插件市场。插件提供一个 Skill，会替你运行只读检查，涉及写入的操作会先征得你同意：
 
 ```text
-/plugin install agent-sync --marketplace LittlePeter52012/agent-sync
+/plugin marketplace add LittlePeter52012/agent-sync
+/plugin install agent-sync@agent-sync
 ```
 
 公开的 `agent-sync` 仓库是同步器。`init` 会在 `~/.config/agent-hub` 创建一个

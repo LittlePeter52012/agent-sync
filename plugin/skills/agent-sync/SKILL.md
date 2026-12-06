@@ -11,7 +11,7 @@ each AI tool's own config. This Skill drives the CLI; it does not replace it.
 ## Before anything
 
 1. Check the CLI exists: `command -v agent-sync`. If it is missing, point the
-   user to https://github.com/LittlePeter52012/agent-sync#install and stop.
+   user to https://github.com/LittlePeter52012/agent-sync#60-second-quick-start and stop.
 2. The Hub defaults to `~/.config/agent-hub` (override with `AGENT_HUB_ROOT`).
 
 ## Read-only commands (run freely)
@@ -20,7 +20,7 @@ each AI tool's own config. This Skill drives the CLI; it does not replace it.
 |---|---|
 | Is everything in place? | `agent-sync verify` |
 | Which tool is missing what? | `agent-sync status` |
-| Why is one capability owned by X? | `agent-sync trace <name>` |
+| Why is one MCP server owned by X? | `agent-sync trace mcp <name>` |
 | Full local health report | `agent-sync doctor --runtime` |
 | What existing config could be promoted? | `agent-sync sources` |
 | Are MCP pins outdated? | `agent-sync deps check` |

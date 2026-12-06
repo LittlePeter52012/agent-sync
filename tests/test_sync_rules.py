@@ -14,6 +14,7 @@ from scripts import rule_blocks
 
 
 REPO = Path(__file__).resolve().parents[1]
+ENTRYPOINT = REPO / "bin" / "agent-sync"
 SYNC_RULES = REPO / "scripts" / "sync-rules.sh"
 VERIFY_ALL = REPO / "scripts" / "verify-all.sh"
 DOCTOR = REPO / "scripts" / "agent-doctor.py"
@@ -169,6 +170,31 @@ class SyncRulesTests(unittest.TestCase):
         for directory in (".copilot/instructions", ".gemini/config/rules", ".gemini/.agent-sync-backups"):
             paths.extend((self.home / directory).glob("*"))
         return {str(path): path.read_bytes() for path in paths if path.is_file()}
+
+    def test_first_full_sync_creates_rule_targets_in_fresh_home(self):
+        self.home.mkdir()
+        hub = self.root / "fresh-hub"
+        env = os.environ | {
+            "HOME": str(self.home),
+            "AGENT_HUB_ROOT": str(hub),
+            "HERMES_HOME": str(self.root / "hermes"),
+        }
+        subprocess.run(
+            [str(ENTRYPOINT), "init"], cwd=self.root, env=env,
+            text=True, capture_output=True, check=True,
+        )
+        (hub / "rules" / "alpha.md").write_text("Use the shared rules.\n")
+
+        synced = subprocess.run(
+            [str(ENTRYPOINT), "sync"], cwd=self.root, env=env,
+            text=True, capture_output=True,
+        )
+
+        self.assertEqual(synced.returncode, 0, synced.stdout + synced.stderr)
+        for relative in AGGREGATE_TARGETS:
+            self.assertIn("Use the shared rules.", (self.home / relative).read_text())
+        copilot = self.home / ".copilot" / "instructions" / "alpha.instructions.md"
+        self.assertIn("Use the shared rules.", copilot.read_text())
 
     def test_oversize_gemini_migrates_complete_blocks_with_recovery_backup(self):
         preface, original = self.initialize_large_gemini_rules()
@@ -598,6 +624,73 @@ class SyncRulesTests(unittest.TestCase):
         for name, rule in self.rule_text.items():
             with self.subTest(rule=name):
                 self.assertIn(rule.encode("utf-8"), first[f"{name}.instructions.md"])
+
+    def test_copilot_user_owned_filename_collision_stops_all_rule_writes(self):
+        self.initialize_aggregate_targets("Local instructions\n")
+        collision = self.home / ".copilot" / "instructions" / "alpha.instructions.md"
+        collision.parent.mkdir(parents=True)
+        collision.write_text("---\napplyTo: '**'\n---\nLocal Copilot instructions.\n")
+        before = self.tree_snapshot()
+
+        result = self.run_sync(check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("refusing to overwrite non-managed rule", result.stderr)
+        self.assertEqual(self.tree_snapshot(), before)
+
+    def test_copilot_updates_and_retires_legacy_generated_files(self):
+        self.initialize_aggregate_targets("")
+        self.run_sync()
+        copilot = self.home / ".copilot" / "instructions"
+        for name in self.rule_text:
+            target = copilot / f"{name}.instructions.md"
+            legacy = target.read_bytes().replace(
+                f'name: "{name}"'.encode(), f"name: {name}".encode()
+            )
+            target.write_bytes(legacy)
+        (self.rules / "beta.md").unlink()
+        (self.rules / "alpha.md").write_text("Updated instructions.\n")
+
+        self.run_sync()
+
+        alpha = (copilot / "alpha.instructions.md").read_bytes()
+        self.assertIn(b'name: "alpha"\n', alpha)
+        self.assertTrue(alpha.endswith(b"Updated instructions.\n"))
+        self.assertFalse((copilot / "beta.instructions.md").exists())
+
+    def test_verify_and_doctor_reject_missing_or_drifted_copilot_rule(self):
+        self.initialize_aggregate_targets("")
+        self.run_sync()
+        alpha = self.home / ".copilot" / "instructions" / "alpha.instructions.md"
+        original = alpha.read_bytes()
+
+        for modified in (None, original + b"Stray instructions.\n"):
+            with self.subTest(modified=modified):
+                if modified is None:
+                    alpha.unlink()
+                else:
+                    alpha.write_bytes(modified)
+
+                verify, messages = self.verify_rules()
+
+                self.assertNotEqual(verify.returncode, 0)
+                self.assertIn("❌ Copilot managed rule alpha.md", verify.stdout)
+                self.assertIn("Missing or drifted synced rule in Copilot: alpha.md", messages)
+
+        self.run_sync()
+        verify, messages = self.verify_rules()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced rule in Copilot", messages)
+
+    def test_verify_reports_failure_with_256_missing_rule_outputs(self):
+        for number in range(62):
+            (self.rules / f"extra-{number}.md").write_text(f"Rule {number}.\n")
+
+        verify, _messages = self.verify_rules()
+
+        self.assertEqual(verify.returncode, 1)
+        self.assertEqual(verify.stdout.count("managed rule"), 256)
+        self.assertIn("至少 255 项失败", verify.stdout)
 
     def test_batch_sync_preserves_overlapping_bodies_and_foreign_markers(self):
         alpha = (
@@ -1527,6 +1620,27 @@ class RuleTransactionTests(unittest.TestCase):
                     any(path.read_bytes() == b"first original\n" for path in backups)
                 )
 
+    def test_transaction_rejects_new_copilot_collision_at_snapshot(self):
+        from scripts import rule_transaction
+
+        first = self.root / "first.md"
+        copilot = self.root / "alpha.instructions.md"
+        first.write_bytes(b"Local aggregate rules.\n")
+        copilot.write_bytes(b"Local Copilot instructions.\n")
+        before = self.snapshot()
+
+        def validate_original(target, original):
+            if target == copilot and not rule_blocks.is_generated_copilot_rule("alpha", original):
+                raise SystemExit("Copilot filename collision")
+
+        with self.assertRaisesRegex(SystemExit, "Copilot filename collision"):
+            rule_transaction.publish_outputs(
+                ((first, b"Managed aggregate rules.\n"), (copilot, b"Managed Copilot instructions.\n")),
+                validate_original=validate_original,
+            )
+
+        self.assertEqual(self.snapshot(), before)
+
     def test_concurrent_destination_replace_is_not_overwritten(self):
         from scripts import rule_transaction
 
@@ -1622,7 +1736,7 @@ class RuleTransactionTests(unittest.TestCase):
             "    def __init__(self, *, recovered):\n"
             "        self.recovered = recovered\n"
             "\n"
-            "def publish_outputs(outputs):\n"
+            "def publish_outputs(outputs, *, validate_original=None):\n"
             "    list(outputs)\n"
             "    raise OutputTransactionError(recovered=False)\n",
             encoding="utf-8",

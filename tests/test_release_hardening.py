@@ -43,6 +43,22 @@ class ReleaseHardeningTests(unittest.TestCase):
                     self.assertIn("nothing changed", result.stderr)
             self.assertEqual(sorted(p.relative_to(home) for p in home.rglob("*")), before)
 
+    def test_empty_sync_source_stops_before_distribution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            hub = home / "hub"
+            skill = hub / "skills" / "example"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("# Example\n", encoding="utf-8")
+            (hub / "manifest.yaml").write_text("skills:\n  - example\n", encoding="utf-8")
+            before = sorted(p.relative_to(home) for p in home.rglob("*"))
+
+            result = self.run_cli("sync", "--from", "", home=home, hub=hub)
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--from requires a tool name", result.stderr)
+            self.assertEqual(sorted(p.relative_to(home) for p in home.rglob("*")), before)
+
     def test_headers_do_not_follow_a_changed_endpoint(self):
         merge = load("merge-mcp")
         template = {"type": "http", "url": "https://new.example.invalid/mcp"}

@@ -8,6 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 PY="${PYTHON:-python3}"
 FAIL=0
+FAIL_PREFIX=""
 
 check() {
     local label="$1"; shift
@@ -49,11 +50,8 @@ from config_inventory import (
 from host_policy import host_policy_path
 
 home = Path.home()
-skills = [
-    line.strip().casefold()
-    for line in skills_file.read_text(encoding="utf-8").splitlines()
-    if line.strip()
-]
+skills = [line for line in skills_file.read_text(encoding="utf-8").splitlines() if line]
+listed = set(skills)
 skill_targets = []
 for line in target_file.read_text(encoding="utf-8").splitlines():
     target, label, base = line.split("|", 2)
@@ -85,7 +83,7 @@ else:
 
 print("\n[skills]")
 if not skills:
-    print("  (no shared Skills — skip)")
+    print("  (no shared Skills listed)")
 else:
     for skill in skills:
         source = hub / "skills" / skill
@@ -94,11 +92,12 @@ else:
         failures += not source_ok
         for target, label, base in skill_targets:
             managed = hub_managed(base / skill, source)
-            suppressed = skill in resolution(target).suppressed_skills
+            capability = skill.casefold()
+            suppressed = capability in resolution(target).suppressed_skills
             if suppressed:
                 ok = not managed
                 suffix = " (duplicate Hub link)" if not ok else ""
-                owner = resolution(target).skill_owners.get(skill)
+                owner = resolution(target).skill_owners.get(capability)
                 kind = "excluded" if owner == "excluded" else "plugin/policy-owned"
                 print(
                     f"  {'✅' if ok else '❌'} {skill} "
@@ -108,6 +107,14 @@ else:
                 ok = managed
                 print(f"  {'✅' if ok else '❌'} {skill} Hub-managed @ {base}")
             failures += not ok
+for _target, _label, base in skill_targets:
+    for destination in sorted(base.glob("*")):
+        name = destination.name
+        if name in listed or name.startswith("."):
+            continue
+        if hub_managed(destination, hub / "skills" / name):
+            print(f"  ❌ {name} stale Hub link @ {base}")
+            failures += 1
 
 print("\n[mcp]")
 shared, issue = read_canonical_shared_mcp(hub)
@@ -137,13 +144,15 @@ else:
                 print(f"      · {name}: disabled-on-host — {record.get('reason', '')}")
         failures += not ok
 
-raise SystemExit(failures)
+# Exit statuses are one byte. A multiple of 256 would otherwise exit zero.
+raise SystemExit(min(failures, 255))
 PY
 then
     :
 else
     rc=$?
     FAIL=$((FAIL + rc))
+    [ "$rc" -ne 255 ] || FAIL_PREFIX="至少 "
 fi
 
 echo ""
@@ -165,6 +174,7 @@ hub = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from rule_blocks import (
     build_managed_block,
+    copilot_rule_matches,
     parse_rule_target,
     source_marker_issues,
 )
@@ -214,13 +224,20 @@ for label, target in targets:
             f"  {'✅' if ok else '❌'} {label} managed rule {rule.name}"
         )
         failures += not ok
-raise SystemExit(failures)
+for rule, content in rule_data:
+    if rule.stem in invalid_sources:
+        continue
+    ok = copilot_rule_matches(home, rule.stem, content)
+    print(f"  {'✅' if ok else '❌'} Copilot managed rule {rule.name}")
+    failures += not ok
+raise SystemExit(min(failures, 255))
 PY
     then
         :
     else
         rc=$?
         FAIL=$((FAIL + rc))
+        [ "$rc" -ne 255 ] || FAIL_PREFIX="至少 "
     fi
 else
     echo "  (no rules — skip)"
@@ -230,6 +247,6 @@ echo ""
 if [ "$FAIL" -eq 0 ]; then
     echo "全部通过 ✅"
 else
-    echo "$FAIL 项失败 ❌"
+    echo "${FAIL_PREFIX}$FAIL 项失败 ❌"
     exit 1
 fi

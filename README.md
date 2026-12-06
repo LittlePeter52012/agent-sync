@@ -70,7 +70,8 @@ plugin marketplace. The plugin adds a Skill that runs the read-only checks for
 you and asks before anything that writes:
 
 ```text
-/plugin install agent-sync --marketplace LittlePeter52012/agent-sync
+/plugin marketplace add LittlePeter52012/agent-sync
+/plugin install agent-sync@agent-sync
 ```
 
 The public `agent-sync` repository is the synchronizer. `init` creates a

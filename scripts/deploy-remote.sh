@@ -117,43 +117,60 @@ hub="$HOME/.config/agent-hub"
 stage="$AGENT_SYNC_REMOTE_STAGE"
 backup="$HOME/.local/state/agent-sync/remote-backups/$AGENT_SYNC_REMOTE_RUN"
 state="$HOME/.local/state/agent-sync"
-had_tool=false
-had_hub=false
+backed_up_tool=false
+backed_up_hub=false
+installed_tool=false
+installed_hub=false
 activation_started=false
+
+restore_snapshot() {
+    local name="$1" path="$2" backed_up="$3" installed="$4"
+    if [ "$installed" = true ] && { [ -e "$path" ] || [ -L "$path" ]; }; then
+        mv "$path" "$backup/failed-$name" || return 1
+    fi
+    if [ "$backed_up" = true ]; then
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            printf "Cannot restore %s because the destination still exists\n" "$path" >&2
+            return 1
+        fi
+        mkdir -p "$(dirname "$path")" && mv "$backup/$name" "$path" || return 1
+    fi
+}
 
 rollback() {
     if [ "$activation_started" != true ]; then
         return
     fi
-    mkdir -p "$backup"
-    [ ! -e "$tool" ] || mv "$tool" "$backup/failed-tool"
-    [ ! -e "$hub" ] || mv "$hub" "$backup/failed-hub"
-    if [ "$had_tool" = true ]; then
-        mkdir -p "$(dirname "$tool")"
-        mv "$backup/tool" "$tool"
+    local rollback_failed=false
+    restore_snapshot tool "$tool" "$backed_up_tool" "$installed_tool" || rollback_failed=true
+    restore_snapshot hub "$hub" "$backed_up_hub" "$installed_hub" || rollback_failed=true
+    if $rollback_failed; then
+        printf "Remote activation failed and rollback was incomplete. Check %s\n" "$backup" >&2
+    else
+        printf "Remote activation failed; previous snapshots restored from %s\n" "$backup" >&2
     fi
-    if [ "$had_hub" = true ]; then
-        mkdir -p "$(dirname "$hub")"
-        mv "$backup/hub" "$hub"
-    fi
-    printf "Remote activation failed; previous snapshots restored from %s\n" "$backup" >&2
 }
-trap rollback EXIT HUP INT TERM
+trap rollback EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 test -x "$stage/tool/bin/agent-sync"
 test -f "$stage/hub/manifest.yaml"
 mkdir -p "$backup" "$(dirname "$tool")" "$(dirname "$hub")" "$state"
 activation_started=true
-if [ -e "$tool" ]; then
+if [ -e "$tool" ] || [ -L "$tool" ]; then
     mv "$tool" "$backup/tool"
-    had_tool=true
+    backed_up_tool=true
 fi
-if [ -e "$hub" ]; then
+if [ -e "$hub" ] || [ -L "$hub" ]; then
     mv "$hub" "$backup/hub"
-    had_hub=true
+    backed_up_hub=true
 fi
 mv "$stage/tool" "$tool"
+installed_tool=true
 mv "$stage/hub" "$hub"
+installed_hub=true
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 if ! "$tool/bin/agent-sync" sync; then
