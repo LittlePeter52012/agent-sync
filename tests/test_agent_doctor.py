@@ -610,11 +610,13 @@ class AgentDoctorTests(unittest.TestCase):
                 tool / "scripts" / "host_policy.py",
             )
             (tool / "tests" / "test_import.py").write_text(
+                "import sys\n"
                 "import unittest\n"
                 "from scripts.capability_resolver import McpIdentity\n\n"
                 "class ImportTest(unittest.TestCase):\n"
                 "    def test_import(self):\n"
-                "        self.assertTrue(McpIdentity)\n",
+                "        self.assertTrue(McpIdentity)\n"
+                "        self.assertTrue(sys.dont_write_bytecode)\n",
                 encoding="utf-8",
             )
             (tool / "scripts" / "test-suite.sh").write_text(
@@ -639,6 +641,22 @@ class AgentDoctorTests(unittest.TestCase):
                 )
 
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            result = subprocess.run(
+                [str(tool / "bin" / "agent-sync"), "test", "--live", "--typo"],
+                cwd=external_cwd, env=env, text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("[test 1/4]", result.stdout)
+
+            (tool / "scripts" / "broken.sh").write_text("if then\n", encoding="utf-8")
+            result = subprocess.run(
+                [str(tool / "bin" / "agent-sync"), "test"],
+                cwd=external_cwd, env=env, text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("broken.sh", result.stderr)
+            self.assertNotIn("[test 4/4]", result.stdout)
 
     def test_rule_sync_deduplicates_legacy_rule_copies(self):
         rule = "[Agent Sync Disambiguation Rule]\nUse agent-sync.\n"

@@ -14,10 +14,17 @@ from typing import Any
 
 from atomic_file import atomic_write_text
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
+
 
 PLACEHOLDER_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
-TABLE_RE = re.compile(r"^\s*\[mcp_servers\.([^\.\]\s]+)(?:\.(env|headers|http_headers))?\]\s*$")
-ANY_TABLE_RE = re.compile(r"^\s*\[[^\]]+\]\s*$")
+TABLE_RE = re.compile(
+    r"^\s*\[mcp_servers\.([^\.\]\s]+)(?:\.(env|headers|http_headers))?\]\s*(?:#.*)?$"
+)
+ANY_TABLE_RE = re.compile(r"^\s*(?:\[[^\]]+\]|\[\[[^\]]+\]\])\s*(?:#.*)?$")
 MARKER = "# --- agent-hub shared MCP (managed) ---"
 
 
@@ -292,6 +299,12 @@ def main() -> int:
     if blocks:
         output += ("\n\n" if output else "") + MARKER + "\n" + "\n".join(blocks)
     output = output.rstrip() + "\n"
+    if tomllib is not None:
+        try:
+            tomllib.loads(output)
+        except tomllib.TOMLDecodeError as exc:
+            print(f"ERROR: merged Codex configuration is invalid TOML: {exc}", file=sys.stderr)
+            return 1
     atomic_write(target, output)
     print(f"  config.toml: converged={len(blocks)}")
     return 0

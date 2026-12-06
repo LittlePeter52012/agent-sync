@@ -61,6 +61,20 @@ remove_unlisted_hub_links() {
     done
 }
 
+manifest_has_empty_skill_allowlist() {
+    # The line-based reader also returns nothing for unsupported YAML layouts.
+    awk '
+      !section && /^(skills|math_skills):/ {
+          empty = $0 ~ /^(skills|math_skills):[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/
+          section = 1
+          next
+      }
+      section && /^[^[:space:]#]/ { exit }
+      section && $0 !~ /^[[:space:]]*(#.*)?$/ { empty = 0; exit }
+      END { exit !empty }
+    ' "$MANIFEST"
+}
+
 link_points_into_hub() {
     # True when the link (even a dangling one) targets something under the Hub.
     "$PY" - "$1" "$HUB_ROOT" <<'PY'
@@ -153,13 +167,26 @@ rsync_skill() {
     fi
 }
 
+SUPPRESSED_ROOT=$(mktemp -d)
+trap 'rm -rf "$SUPPRESSED_ROOT"' EXIT
+LISTED_FILE="$SUPPRESSED_ROOT/.listed"
+read_skill_list > "$LISTED_FILE"
+
 SKILLS=()
 while IFS= read -r s; do
     [ -n "$s" ] && SKILLS+=("$s")
-done < <(read_skill_list)
+done < "$LISTED_FILE"
 
 if [ "${#SKILLS[@]}" -eq 0 ]; then
-    echo "No shared Skills listed in $MANIFEST — skip."
+    if ! manifest_has_empty_skill_allowlist; then
+        echo "No shared Skills listed in $MANIFEST — skip."
+        exit 0
+    fi
+    echo "No shared Skills listed in $MANIFEST — checking for stale links."
+    while IFS='|' read -r _target_key _target_label target_dir; do
+        [ -d "$target_dir" ] || continue
+        remove_unlisted_hub_links "$target_dir" "$LISTED_FILE"
+    done < <(skill_target_specs)
     exit 0
 fi
 
@@ -167,11 +194,6 @@ fi
     --home "$HOME" \
     --hub "$HUB_ROOT" \
     validate
-
-SUPPRESSED_ROOT=$(mktemp -d)
-trap 'rm -rf "$SUPPRESSED_ROOT"' EXIT
-LISTED_FILE="$SUPPRESSED_ROOT/.listed"
-printf '%s\n' "${SKILLS[@]}" > "$LISTED_FILE"
 
 echo "━━━ agent-sync skills ($METHOD) ━━━"
 echo "  Hub: $SOURCE_DIR"

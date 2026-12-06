@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import NamedTuple
 
 
 MARKER_RE = re.compile(r"<!-- agent-sync:(begin|end):(.+) -->")
+COPILOT_RULES_DIR = Path(".copilot/instructions")
+COPILOT_RULE_SUFFIX = ".instructions.md"
 ANTIGRAVITY_RULE_BYTE_LIMIT = 24_000
 ANTIGRAVITY_RULE_HEADER = (
     "---\ntrigger: always_on\n"
@@ -79,6 +82,41 @@ def build_managed_block(
     if not has_terminal_newline(block):
         block += newline
     return block + f"<!-- agent-sync:end:{name} -->"
+
+
+def _copilot_rule_prefix(name: str) -> str:
+    return (
+        f"---\nname: {name}\n"
+        "description: Agent rule synced by agent-sync from personal hub.\n"
+    )
+
+
+def build_copilot_rule(name: str, source: str) -> str:
+    prefix = _copilot_rule_prefix(json.dumps(name, ensure_ascii=False))
+    body = prefix + 'applyTo: "**"\n---\n\n' + source
+    if not has_terminal_newline(body):
+        body += preferred_newline(source)
+    return body
+
+
+def is_generated_copilot_rule(name: str, content: bytes) -> bool:
+    prefixes = (
+        _copilot_rule_prefix(json.dumps(name, ensure_ascii=False)).encode("utf-8"),
+        _copilot_rule_prefix(name).encode("utf-8"),
+    )
+    return content.replace(b"\r\n", b"\n").startswith(prefixes)
+
+
+def copilot_rule_matches(home: Path, name: str, source: str) -> bool:
+    path = home / COPILOT_RULES_DIR / f"{name}{COPILOT_RULE_SUFFIX}"
+    try:
+        return (
+            not path.is_symlink()
+            and path.is_file()
+            and path.read_bytes() == build_copilot_rule(name, source).encode("utf-8")
+        )
+    except OSError:
+        return False
 
 
 def source_marker_issues(name: str, text: str) -> list[StructuralIssue]:

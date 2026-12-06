@@ -10,6 +10,7 @@ CHECK_ONLY=false
 WITH_HUB=false
 RUN_SYNC=false
 FORCE=false
+AUTOMATIC=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -17,6 +18,7 @@ while [ $# -gt 0 ]; do
         --hub) WITH_HUB=true; shift ;;
         --sync) RUN_SYNC=true; shift ;;
         --force) FORCE=true; shift ;;
+        --auto) AUTOMATIC=true; shift ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -32,45 +34,55 @@ read_version() {
 
 ensure_git_repo() {
     local dir="$1" label="$2"
-    if ! git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local worktree
+    if ! worktree=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); then
         echo "ERROR: $label is not a git repository: $dir" >&2
+        exit 1
+    fi
+    if [ "$(cd "$dir" && pwd -P)" != "$(cd "$worktree" && pwd -P)" ]; then
+        echo "ERROR: $label is not the root of its git worktree: $dir" >&2
         exit 1
     fi
 }
 
 update_one_repo() {
     local dir="$1" label="$2"
-    local local_ref remote_ref
+    local local_ref remote_ref ref branch tracking_remote="" remote=origin upstream=""
 
     ensure_git_repo "$dir" "$label"
 
-    if ! git -C "$dir" remote get-url origin >/dev/null 2>&1; then
-        echo "WARN: $label has no git remote 'origin' — skip" >&2
-        return 0
+    if branch=$(git -C "$dir" symbolic-ref --quiet --short HEAD); then
+        tracking_remote=$(git -C "$dir" config --get "branch.$branch.remote" || true)
+        case "$tracking_remote" in
+            ""|.) ;;
+            *) remote="$tracking_remote" ;;
+        esac
+    fi
+    if ! git -C "$dir" remote get-url -- "$remote" >/dev/null 2>&1; then
+        echo "ERROR: $label has no git remote '$remote'" >&2
+        return 1
     fi
 
     echo "→ $label ($dir)"
 
-    git -C "$dir" fetch origin --quiet 2>/dev/null || {
-        echo "  WARN: fetch failed (offline?)" >&2
+    git -C "$dir" fetch --quiet -- "$remote" 2>/dev/null || {
+        echo "  ERROR: fetch failed (offline?)" >&2
         return 1
     }
 
     local_ref=$(git -C "$dir" rev-parse HEAD)
-    remote_ref=$(git -C "$dir" rev-parse "@{u}" 2>/dev/null || git -C "$dir" rev-parse "origin/HEAD" 2>/dev/null || true)
-
-    if [ -z "$remote_ref" ]; then
-        # Try origin/main or origin/master
-        for branch in main master; do
-            if git -C "$dir" rev-parse "origin/$branch" >/dev/null 2>&1; then
-                remote_ref=$(git -C "$dir" rev-parse "origin/$branch")
-                break
-            fi
-        done
+    if [ "$remote" = "$tracking_remote" ]; then
+        upstream=$(git -C "$dir" rev-parse --symbolic-full-name '@{u}' 2>/dev/null || true)
     fi
+    for ref in "$upstream" "refs/remotes/$remote/"{HEAD,main,master}; do
+        [ -n "$ref" ] || continue
+        if remote_ref=$(git -C "$dir" rev-parse --verify "${ref}^{commit}" 2>/dev/null); then
+            break
+        fi
+    done
 
     if [ -z "$remote_ref" ]; then
-        echo "  WARN: cannot determine remote HEAD" >&2
+        echo "  ERROR: cannot determine remote HEAD" >&2
         return 1
     fi
 
@@ -84,30 +96,32 @@ update_one_repo() {
         return 0
     fi
 
+    if ! git -C "$dir" merge-base --is-ancestor "$local_ref" "$remote_ref"; then
+        echo "  ERROR: cannot fast-forward to '$remote' because the branches have diverged" >&2
+        return 1
+    fi
+
     echo "  update available: $(git -C "$dir" log -1 --format='%h %s' HEAD) → $(git -C "$dir" log -1 --format='%h %s' "$remote_ref")"
 
     if $CHECK_ONLY; then
-        return 2
+        UPDATE_FOUND=true
+        return 0
     fi
 
     if ! git -C "$dir" diff --quiet || ! git -C "$dir" diff --cached --quiet; then
         if $FORCE; then
             echo "  WARN: local changes present; --force will stash them" >&2
-            git -C "$dir" stash push -u -m "agent-sync update $(date +%Y%m%d-%H%M%S)" >/dev/null 2>&1 || true
+            git -C "$dir" stash push -u -m "agent-sync update $(date +%Y%m%d-%H%M%S)" >/dev/null
         else
             echo "  ERROR: local changes in $dir — commit or stash first (or use --force)" >&2
             return 1
         fi
     fi
 
-    local branch
-    branch=$(git -C "$dir" symbolic-ref --short HEAD 2>/dev/null || echo "main")
-    git -C "$dir" pull --ff-only origin "$branch" 2>/dev/null || \
-        git -C "$dir" pull --ff-only origin main 2>/dev/null || \
-        git -C "$dir" merge --ff-only "$remote_ref"
+    git -C "$dir" merge --ff-only "$remote_ref" || return 1
 
     echo "  updated to $(git -C "$dir" log -1 --format='%h %s' HEAD)"
-    return 2
+    UPDATE_FOUND=true
 }
 
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/agent-sync"
@@ -117,10 +131,12 @@ CHECK_INTERVAL_SEC=$((24 * 3600))
 should_auto_check() {
     # Called when manifest has auto_update_check: true
     [ -f "$LAST_CHECK" ] || return 0
-    local last now
-    last=$(cat "$LAST_CHECK" 2>/dev/null || echo 0)
+    local last now age
+    last=$(cat "$LAST_CHECK" 2>/dev/null || true)
+    [[ "$last" =~ ^[0-9]{1,12}$ ]] || return 0
     now=$(date +%s)
-    [ $((now - last)) -ge "$CHECK_INTERVAL_SEC" ]
+    age=$((now - 10#$last))
+    [ "$age" -lt 0 ] || [ "$age" -ge "$CHECK_INTERVAL_SEC" ]
 }
 
 mark_checked() {
@@ -134,30 +150,23 @@ manifest_auto_check() {
 }
 
 # --- main ---
+if $AUTOMATIC && ! should_auto_check; then
+    exit 0
+fi
 OLD_VER=$(read_version)
 UPDATED=false
-NEEDS_UPDATE=false
+UPDATE_FOUND=false
 
 echo "━━━ agent-sync update ━━━"
 echo "Tool version: $OLD_VER"
 echo "Tool path:    $SYNC_HOME"
 echo ""
 
-if update_one_repo "$SYNC_HOME" "agent-sync tool"; then
-    :
-else
-    rc=$?
-    [ "$rc" -eq 2 ] && NEEDS_UPDATE=true
-fi
+update_one_repo "$SYNC_HOME" "agent-sync tool"
 
-if $WITH_HUB && [ -d "$HUB_ROOT" ] && git -C "$HUB_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if $WITH_HUB; then
     echo ""
-    if update_one_repo "$HUB_ROOT" "personal hub"; then
-        :
-    else
-        rc=$?
-        [ "$rc" -eq 2 ] && NEEDS_UPDATE=true
-    fi
+    update_one_repo "$HUB_ROOT" "personal hub"
 fi
 
 NEW_VER=$(read_version)
@@ -167,20 +176,7 @@ if [ "$OLD_VER" != "$NEW_VER" ]; then
     UPDATED=true
 fi
 
-mark_checked
-
-if $CHECK_ONLY; then
-    if $NEEDS_UPDATE; then
-        echo ""
-        echo "Updates available. Run: agent-sync update"
-        exit 2
-    fi
-    echo ""
-    echo "Everything up to date."
-    exit 0
-fi
-
-if $RUN_SYNC && [ -d "$HUB_ROOT" ] && [ -f "$HUB_ROOT/manifest.yaml" ]; then
+if ! $CHECK_ONLY && $RUN_SYNC && [ -d "$HUB_ROOT" ] && [ -f "$HUB_ROOT/manifest.yaml" ]; then
     echo ""
     echo "→ Re-syncing after update..."
     bash "$SCRIPT_DIR/sync-skills.sh" --method=symlink
@@ -189,8 +185,16 @@ if $RUN_SYNC && [ -d "$HUB_ROOT" ] && [ -f "$HUB_ROOT/manifest.yaml" ]; then
     bash "$SCRIPT_DIR/verify-all.sh"
 fi
 
+mark_checked
+
 echo ""
-if $UPDATED || $NEEDS_UPDATE; then
+if $CHECK_ONLY; then
+    if $UPDATE_FOUND; then
+        echo "Updates available. Run: agent-sync update"
+        exit 2
+    fi
+    echo "Everything up to date."
+elif $UPDATED || $UPDATE_FOUND; then
     echo "Update complete."
 else
     echo "Already up to date."

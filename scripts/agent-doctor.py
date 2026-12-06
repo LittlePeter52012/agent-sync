@@ -26,6 +26,7 @@ from config_inventory import (
 )
 from rule_blocks import (
     build_managed_block,
+    copilot_rule_matches,
     parse_rule_target,
     source_marker_issues,
 )
@@ -1555,6 +1556,15 @@ def rule_findings() -> list[dict[str, str]]:
     for rule, content in rule_data:
         if rule.stem in invalid_sources:
             continue
+        if not copilot_rule_matches(HOME, rule.stem, content):
+            findings.append(
+                make_finding(
+                    f"Missing or drifted synced rule in Copilot: {rule.name}",
+                    scope="managed",
+                    owner="hub",
+                    repair="rules",
+                )
+            )
         for target in targets:
             parsed = target_parses[target]
             if parsed is None:

@@ -18,6 +18,10 @@ class DeployRemoteTests(unittest.TestCase):
         root = Path(self.tempdir.name)
         self.tool = root / "tool"
         self.hub = root / "hub"
+        self.remote_root = root / "remote"
+        self.remote_tool = self.remote_root / ".local/share/agent-sync"
+        self.remote_hub = self.remote_root / ".config/agent-hub"
+        self.backup = self.remote_root / ".local/state/agent-sync/remote-backups/fixture"
         self.log = root / "ssh.log"
         self.activation_log = root / "activation.sh"
         self.ssh = root / "fake-ssh"
@@ -70,6 +74,49 @@ class DeployRemoteTests(unittest.TestCase):
         return subprocess.run(
             ["bash", str(DEPLOY), *args],
             env=self.env,
+            text=True,
+            capture_output=True,
+        )
+
+    def run_activation_with_move_failure(self, source, destination):
+        deploy = self.run_deploy("mac-mini", "--apply")
+        self.assertEqual(deploy.returncode, 0, deploy.stderr)
+
+        for path in (self.remote_tool, self.remote_hub):
+            path.mkdir(parents=True)
+            (path / "original").touch()
+        stage = self.remote_root / "stage"
+        (stage / "tool" / "bin").mkdir(parents=True)
+        (stage / "hub").mkdir()
+        staged_entrypoint = stage / "tool" / "bin" / "agent-sync"
+        staged_entrypoint.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        staged_entrypoint.chmod(0o755)
+        (stage / "hub" / "manifest.yaml").touch()
+
+        activation = self.activation_log.read_text(encoding="utf-8")
+        activation = activation.replace("$HOME/", "$AGENT_SYNC_TEST_REMOTE_ROOT/")
+        activation = activation.replace("/bin/zsh -lic", "/bin/false")
+        fail_move = """
+mv() {
+    if [ "$1" = "$AGENT_SYNC_TEST_MOVE_SOURCE" ] && [ "$2" = "$AGENT_SYNC_TEST_MOVE_DEST" ]; then
+        printf "Fixture refused move to %s\n" "$2" >&2
+        return 1
+    fi
+    command mv "$@"
+}
+"""
+        env = self.env | {
+            "AGENT_SYNC_TEST_REMOTE_ROOT": str(self.remote_root),
+            "AGENT_SYNC_TEST_MOVE_SOURCE": str(source),
+            "AGENT_SYNC_TEST_MOVE_DEST": str(destination),
+            "AGENT_SYNC_REMOTE_STAGE": str(stage),
+            "AGENT_SYNC_REMOTE_RUN": "fixture",
+            "AGENT_SYNC_TOOL_SHA": "fixture-tool",
+            "AGENT_SYNC_HUB_SHA": "fixture-hub",
+        }
+        return subprocess.run(
+            ["bash", "-c", fail_move + activation],
+            env=env,
             text=True,
             capture_output=True,
         )
@@ -130,6 +177,27 @@ class DeployRemoteTests(unittest.TestCase):
         self.assertIn('"$tool/bin/agent-sync" sync', activation)
         self.assertNotIn('"$tool/bin/agent-sync" all', activation)
         self.assertIn('doctor --runtime\' || true', activation)
+
+    def test_failed_hub_backup_keeps_the_original_hub_and_restores_the_tool(self):
+        result = self.run_activation_with_move_failure(self.remote_hub, self.backup / "hub")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Fixture refused move", result.stderr)
+        self.assertIn("previous snapshots restored", result.stderr)
+        self.assertTrue((self.remote_tool / "original").is_file())
+        self.assertTrue((self.remote_hub / "original").is_file())
+        self.assertFalse((self.backup / "failed-hub").exists())
+
+    def test_hub_rollback_continues_after_tool_restore_fails(self):
+        result = self.run_activation_with_move_failure(self.backup / "tool", self.remote_tool)
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Fixture refused move", result.stderr)
+        self.assertIn("rollback was incomplete", result.stderr)
+        self.assertNotIn("previous snapshots restored", result.stderr)
+        self.assertTrue((self.backup / "tool" / "original").is_file())
+        self.assertTrue((self.remote_hub / "original").is_file())
+        self.assertTrue((self.backup / "failed-hub" / "manifest.yaml").is_file())
 
     def test_apply_refuses_dirty_source_before_ssh_mutation(self):
         (self.hub / "manifest.yaml").write_text("dirty\n", encoding="utf-8")

@@ -21,7 +21,9 @@ jobs:
           allow-prereleases: true
       - name: Syntax
         run: |
-          bash -n bin/agent-sync scripts/*.sh
+          for file in bin/agent-sync scripts/*.sh; do
+            bash -n "$file"
+          done
           python -m py_compile scripts/*.py
       - name: Unit tests (isolated HOME, no live distribution)
         run: |

@@ -24,7 +24,6 @@ fi
 echo "━━━ agent-sync rules sync ━━━"
 
 python3 - "$SCRIPT_DIR" "$RULES_DIR" "$HOME" "$TARGET" <<'PY'
-import json
 import hashlib
 import re
 import sys
@@ -35,11 +34,14 @@ from rule_blocks import (
     ANTIGRAVITY_RULE_BYTE_LIMIT,
     ANTIGRAVITY_RULE_HEADER,
     ANTIGRAVITY_RETIRED_RULE_HEADER,
+    COPILOT_RULES_DIR,
+    COPILOT_RULE_SUFFIX,
     MARKER_RE,
     MATH_PRIORITY,
+    build_copilot_rule,
     build_managed_block,
     antigravity_rule_files,
-    has_terminal_newline,
+    is_generated_copilot_rule,
     parse_managed_blocks,
     preferred_newline,
     source_marker_issues,
@@ -161,6 +163,7 @@ target_specs = (
 if target_selection == "antigravity":
     target_specs = (target_specs[-1],)
 target_inputs = {}
+missing_targets = set()
 gemini_target = home / ".gemini" / "GEMINI.md"
 gemini_modules = antigravity_rule_files(home)
 source_issues = [
@@ -176,10 +179,14 @@ for module in gemini_modules:
         parse_managed_blocks(content, module_names).issues
     )
 for target, _include_priority in target_specs:
-    if not target.is_file():
-        target_inputs[target] = (
-            ("", []) if target == gemini_target and gemini_modules else None
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise SystemExit(
+            f"ERROR: refusing to replace non-file rule target {target}; "
+            "no files changed."
         )
+    if not target.is_file():
+        target_inputs[target] = ("", [])
+        missing_targets.add(target)
         continue
     original = read_raw(target)
     parsed = parse_managed_blocks(original, names)
@@ -227,10 +234,7 @@ outputs = []
 private_dirs = []
 desired_gemini_modules = set()
 for target, include_priority in target_specs:
-    target_input = target_inputs[target]
-    if target_input is None:
-        continue
-    original, managed_blocks = target_input
+    original, managed_blocks = target_inputs[target]
     text = original
     for managed in reversed(managed_blocks):
         text = join_without_fragment(
@@ -279,7 +283,7 @@ for target, include_priority in target_specs:
                 )
             desired_gemini_modules.add(module)
             outputs.append((module, body))
-        if target.is_file() and unmanaged != original:
+        if target not in missing_targets and unmanaged != original:
             original_bytes = original.encode("utf-8")
             digest = hashlib.sha256(original_bytes).hexdigest()[:16]
             backup = (
@@ -303,24 +307,35 @@ for target, include_priority in target_specs:
             else:
                 private_dirs.append(backup.parent)
                 outputs.append((backup, original))
-        if target.is_file():
+        if target not in missing_targets:
             outputs.append((target, unmanaged))
     else:
         outputs.append((target, aggregate))
 
-copilot_dir = home / ".copilot" / "instructions"
-for name, rule in rules if target_selection == "all" else ():
-    target = copilot_dir / f"{name}.instructions.md"
-    body = f"""---
-name: {json.dumps(name, ensure_ascii=False)}
-description: Agent rule synced by agent-sync from personal hub.
-applyTo: "**"
----
+copilot_dir = home / COPILOT_RULES_DIR
+copilot_names = {}
 
-""" + rule
-    if not has_terminal_newline(body):
-        body += preferred_newline(rule)
-    outputs.append((target, body))
+def validate_original(target, original):
+    if original is None:
+        return
+    if target in missing_targets:
+        raise SystemExit(
+            f"ERROR: rule target appeared during synchronization: {target}; "
+            "no files changed."
+        )
+    name = copilot_names.get(target)
+    if name is not None and not is_generated_copilot_rule(name, original):
+        raise SystemExit(
+            f"ERROR: refusing to overwrite non-managed rule {target}; "
+            "no files changed."
+        )
+
+for name, rule in rules if target_selection == "all" else ():
+    target = copilot_dir / f"{name}{COPILOT_RULE_SUFFIX}"
+    copilot_names[target] = name
+    if target.is_file() and not target.is_symlink():
+        validate_original(target, target.read_bytes())
+    outputs.append((target, build_copilot_rule(name, rule)))
 
 # Retire old always-on contents in the same transaction as the new outputs.
 # If the later unlink is denied, only an inactive, empty generated file remains.
@@ -340,8 +355,8 @@ for directory in private_dirs:
 
 try:
     publish_outputs(
-        (target, text.encode("utf-8"))
-        for target, text in outputs
+        ((target, text.encode("utf-8")) for target, text in outputs),
+        validate_original=validate_original,
     )
 except OutputTransactionError as error:
     if error.recovered:
@@ -365,19 +380,11 @@ for stale in stale_gemini_modules:
 # Copilot gets one generated file per rule; remove the ones whose rule left
 # the Hub. Only files carrying our generated header are touched.
 if target_selection == "all" and copilot_dir.is_dir():
-    suffix = ".instructions.md"
-    for stale in sorted(copilot_dir.glob(f"*{suffix}")):
-        name = stale.name[: -len(suffix)]
+    for stale in sorted(copilot_dir.glob(f"*{COPILOT_RULE_SUFFIX}")):
+        name = stale.name[: -len(COPILOT_RULE_SUFFIX)]
         if name in names or stale.is_symlink() or not stale.is_file():
             continue
-        header = (
-            f"---\nname: {json.dumps(name, ensure_ascii=False)}\n"
-            "description: Agent rule synced by agent-sync from personal hub.\n"
-        )
-        if read_raw(stale).replace("\r\n", "\n").startswith(header):
+        if is_generated_copilot_rule(name, stale.read_bytes()):
             stale.unlink()
             print(f"  − removed stale → {stale}")
-for target, _include_priority in target_specs:
-    if target_inputs[target] is None:
-        print(f"[rules] skip missing: {target}")
 PY

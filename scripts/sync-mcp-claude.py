@@ -239,6 +239,7 @@ def main() -> int:
     claude_bin = os.environ.get("CLAUDE_BIN", "claude")
     scope = os.environ.get("CLAUDE_MCP_SYNC_SCOPE", "user")
     canonical = json.loads(Path(argv[0]).expanduser().read_text(encoding="utf-8"))
+    servers = canonical.get("mcpServers") or {}
     existing = configured_names(claude_bin) if not dry_run else {}
     actual_servers = configured_servers() if not dry_run else {}
     donors = donor_maps() if secret_donors_allowed(hub_path) else {}
@@ -254,8 +255,11 @@ def main() -> int:
     if retired_path and retired_path.exists():
         retired_doc = json.loads(retired_path.read_text(encoding="utf-8"))
         retired = [str(name) for name in retired_doc.get("retiredServers", [])]
+    active_names = {name.lower() for name in servers}
     retired_removed = 0
     for name in retired:
+        if name.lower() in active_names:
+            continue
         if not dry_run and name.lower() not in existing:
             continue
         configured_name = existing.get(name.lower(), name)
@@ -276,7 +280,7 @@ def main() -> int:
     added = skipped = existing_count = replaced = unchanged = 0
     skipped_names: list[str] = []
     restore_failed: list[str] = []
-    for name, cfg in (canonical.get("mcpServers") or {}).items():
+    for name, cfg in servers.items():
         if name.casefold() in excluded:
             if not dry_run and name.casefold() in existing:
                 subprocess.run(

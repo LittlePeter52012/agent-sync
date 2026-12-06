@@ -12,8 +12,10 @@ from typing import Any
 from atomic_file import atomic_write_text
 
 
-MCP_TABLE_RE = re.compile(r"^\s*\[mcp_servers\.([^\.\]\s]+)(?:\.[^\]]+)?\]\s*$")
-ANY_TABLE_RE = re.compile(r"^\s*\[[^\]]+\]\s*$")
+MCP_TABLE_RE = re.compile(
+    r"^\s*\[mcp_servers\.([^\.\]\s]+)(?:\.[^\]]+)?\]\s*(?:#.*)?$"
+)
+ANY_TABLE_RE = re.compile(r"^\s*(?:\[[^\]]+\]|\[\[[^\]]+\]\])\s*(?:#.*)?$")
 
 
 def read_retired(path: Path) -> set[str]:
@@ -79,10 +81,13 @@ def prune_codex(path: Path, retired: set[str]) -> int:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print(f"Usage: {sys.argv[0]} <retired.json> <target>", file=sys.stderr)
+    if len(sys.argv) not in (3, 4):
+        print(f"Usage: {sys.argv[0]} <retired.json> <target> [canonical.json]", file=sys.stderr)
         return 1
     retired = read_retired(Path(sys.argv[1]))
+    if retired and len(sys.argv) == 4:
+        canonical = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+        retired.difference_update(name.lower() for name in canonical.get("mcpServers", {}))
     target = Path(sys.argv[2]).expanduser()
     count = prune_codex(target, retired) if target.suffix == ".toml" else prune_json(target, retired)
     print(f"  {target.name}: retired removed={count}")

@@ -83,7 +83,7 @@ sync_json_target() {
     if [ "${PRUNE_ALIASES:-1}" = 1 ]; then
         python3 "$PRUNE_ALIASES_PY" "$CANONICAL" "$target" || return 1
     fi
-    python3 "$PRUNE_PY" "$RETIRED" "$target" || return 1
+    python3 "$PRUNE_PY" "$RETIRED" "$target" "$CANONICAL" || return 1
     python3 "$MERGE_PY" \
         "$CANONICAL" "$target" \
         --exclude-file "$EXCLUDED_FILE" \
@@ -134,7 +134,7 @@ sync_codex() {
         --home "$HOME" \
         --hub "$HUB_ROOT" \
         suppressed-mcp codex > "$EXCLUDED_FILE" || return 1
-    python3 "$PRUNE_PY" "$RETIRED" "$HOME/.codex/config.toml" || return 1
+    python3 "$PRUNE_PY" "$RETIRED" "$HOME/.codex/config.toml" "$CANONICAL" || return 1
     python3 "$MERGE_CODEX" \
         "$CANONICAL" "$HOME/.codex/config.toml" \
         --exclude-file "$EXCLUDED_FILE" || return 1
