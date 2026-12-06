@@ -342,7 +342,10 @@ class McpDependencyTests(unittest.TestCase):
                         }
                     }
                 )
+                # BSD can clear setgid on a file that inherited a foreign group.
+                os.chown(self.shared_path, -1, os.getegid())
                 os.chmod(self.shared_path, 0o640 | bit)
+                self.assertTrue(self.shared_path.stat().st_mode & bit)
                 before = self.shared_path.read_bytes()
 
                 with mock.patch.object(MCP_DEPS, "_has_xattrs", return_value=False):
