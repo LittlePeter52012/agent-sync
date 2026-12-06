@@ -4,7 +4,6 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-LOCAL_USER = Path.home().name.lower()
 REPO = Path(__file__).resolve().parents[1]
 HERO_ASSETS = (
     REPO / "assets/readme/agent-sync-hero-light.svg",
@@ -22,6 +21,13 @@ CORE_COMMANDS = (
 
 
 class ReadmeContractTests(unittest.TestCase):
+    def assert_no_private_paths(self, text):
+        lowered = text.lower()
+        self.assertNotIn("/users/", lowered)
+        home = Path.home()
+        if home.name:
+            self.assertNotIn(home.as_posix().lower(), lowered)
+
     def test_hero_assets_are_local_safe_svg(self):
         """Catch missing, malformed, remote, or private hero assets."""
         for asset in HERO_ASSETS:
@@ -35,8 +41,7 @@ class ReadmeContractTests(unittest.TestCase):
                 self.assertNotIn("<script", lowered)
                 self.assertNotIn('href="http', lowered)
                 self.assertNotIn("href='http", lowered)
-                self.assertNotIn("/users/", lowered)
-                self.assertNotIn(LOCAL_USER, lowered)
+                self.assert_no_private_paths(text)
                 self.assertIn("agent-sync", text)
                 self.assertIn("Private Hub", text)
                 self.assertIn("Skills · MCP · Rules · Ownership", text)
@@ -52,9 +57,7 @@ class ReadmeContractTests(unittest.TestCase):
         for command in CORE_COMMANDS:
             with self.subTest(command=command):
                 self.assertIn(command, text)
-        lowered = text.lower()
-        self.assertNotIn("/users/", lowered)
-        self.assertNotIn(LOCAL_USER, lowered)
+        self.assert_no_private_paths(text)
 
     def test_chinese_readme_is_complete_and_reciprocal(self):
         """Catch missing translation, broken reciprocity, or divergent examples."""
@@ -69,9 +72,7 @@ class ReadmeContractTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(command, english)
                 self.assertIn(command, chinese)
-        lowered = chinese.lower()
-        self.assertNotIn("/users/", lowered)
-        self.assertNotIn(LOCAL_USER, lowered)
+        self.assert_no_private_paths(chinese)
 
     def test_local_readme_links_resolve(self):
         """Catch broken local links without requiring network access."""
