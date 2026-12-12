@@ -14,9 +14,10 @@
 
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/LittlePeter52012/agent-sync/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LittlePeter52012/agent-sync?style=flat-square&color=4f46e5"></a>
   <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
-  <img alt="Skills, MCP, and Rules" src="https://img.shields.io/badge/scope-Skills%20%C2%B7%20MCP%20%C2%B7%20Rules-6366f1?style=flat-square">
-  <img alt="Python and Shell" src="https://img.shields.io/badge/runtime-Python%20%2B%20Shell-0891b2?style=flat-square">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-0891b2?style=flat-square">
+  <img alt="macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux-64748b?style=flat-square">
   <img alt="Local-first" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
 </p>
 
@@ -24,6 +25,7 @@
   <a href="#为什么选择-agent-sync">为什么</a> ·
   <a href="#60-秒快速开始">快速开始</a> ·
   <a href="#支持的工具">支持工具</a> ·
+  <a href="#工作原理">工作原理</a> ·
   <a href="#安全设计">安全设计</a> ·
   <a href="#命令参考">命令参考</a>
 </p>
@@ -55,9 +57,14 @@ VS Code 等产品的原生扩展仍由原产品负责。
 
 ## 60 秒快速开始
 
+环境要求：macOS 或 Linux，Bash、Git 和 Python 3.10 及以上。不需要安装 Python 包，
+同步器只使用标准库。
+
 ```bash
 git clone https://github.com/LittlePeter52012/agent-sync.git ~/.local/share/agent-sync
+mkdir -p ~/.local/bin
 ln -sf ~/.local/share/agent-sync/bin/agent-sync ~/.local/bin/agent-sync
+export PATH="$HOME/.local/bin:$PATH"   # 如果 ~/.local/bin 还不在 PATH 中
 
 agent-sync init
 ```
@@ -94,14 +101,6 @@ agent-sync verify --strict --scope managed
 仅根据修改时间自动选择来源。`all` 会分发 Hub 当前状态并执行受管理验证，但不会
 自行发现或批准依赖升级。`agent-sync sync` 仍是直接从 Hub 分发到各目标的命令；
 `agent-sync doctor --runtime` 用于更广泛的本机健康检查。
-
-仅修复 Antigravity 的全局规则时，使用 `agent-sync rules --target antigravity`；
-该命令不写 Claude、Codex 或 Copilot。默认 `agent-sync rules` 仍同步所有规则目标。
-若生成的 `~/.gemini/GEMINI.md` 超过 Antigravity 单文件 24,000 字节限制，
-同步器保留其中的用户自有内容，将完整受管规则迁移到
-`~/.gemini/config/rules/agent-sync-*.md`，每个文件使用 `trigger: always_on`。
-迁移前原文件保存在 `~/.gemini/.agent-sync-backups/`，后续同步只清理带生成标记的
-旧模块；单条完整规则过大或同名文件属于用户时会停止，不会截断或覆盖。
 
 ## 支持的工具
 
@@ -163,14 +162,6 @@ agent-sync fix --dry-run                       # 预览确定性修复
 agent-sync audit                              # 检查令牌、个人信息和仓库可见性
 ```
 
-显式采用某个已有 MCP 配置：
-
-```bash
-agent-sync sources
-agent-sync sync --from TOOL --dry-run
-agent-sync sync --from TOOL
-```
-
 ## 命令参考
 
 | 命令 | 用途 |
@@ -198,8 +189,15 @@ agent-sync sync --from TOOL
 Gemini CLI、Gemini global、Antigravity App、Antigravity CLI 和 Antigravity IDE
 是不同的配置消费者。独立 Antigravity CLI 是 `agy`；名为 `antigravity` 的可执行文件
 可能只会启动桌面应用。Skills 保持为 Hub 支持的链接，MCP 合并会保留本地服务器和凭据，
-共享规则默认写入 `~/.gemini/GEMINI.md`，超过 24,000 字节时自动将完整受管规则拆分为
-Antigravity 的 `~/.gemini/config/rules/agent-sync-*.md`。
+共享规则默认写入 `~/.gemini/GEMINI.md`。
+
+仅修复 Antigravity 的全局规则时，使用 `agent-sync rules --target antigravity`；
+该命令不写 Claude、Codex 或 Copilot。默认 `agent-sync rules` 仍同步所有规则目标。
+若生成的 `~/.gemini/GEMINI.md` 超过 Antigravity 单文件 24,000 字节限制，
+同步器保留其中的用户自有内容，将完整受管规则迁移到
+`~/.gemini/config/rules/agent-sync-*.md`，每个文件使用 `trigger: always_on`。
+迁移前原文件保存在 `~/.gemini/.agent-sync-backups/`，后续同步只清理带生成标记的
+旧模块；单条完整规则过大或同名文件属于用户时会停止，不会截断或覆盖。
 
 </details>
 

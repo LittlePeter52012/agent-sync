@@ -70,5 +70,5 @@
 
   <rect x="465" y="453" width="510" height="44" rx="22" fill="#FFFFFF" stroke="#CBD5E1"/>
   <circle cx="493" cy="475" r="6" fill="#22C55E"/>
-  <text x="738" y="482" text-anchor="middle" fill="#334155" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">20 Skills · 10 MCP · one owner per capability</text>
+  <text x="738" y="482" text-anchor="middle" fill="#334155" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16">dry-run first · one owner per capability</text>
 </svg>

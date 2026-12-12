@@ -14,9 +14,10 @@
 
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/LittlePeter52012/agent-sync/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LittlePeter52012/agent-sync?style=flat-square&color=4f46e5"></a>
   <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
-  <img alt="Skills, MCP, and Rules" src="https://img.shields.io/badge/scope-Skills%20%C2%B7%20MCP%20%C2%B7%20Rules-6366f1?style=flat-square">
-  <img alt="Python and Shell" src="https://img.shields.io/badge/runtime-Python%20%2B%20Shell-0891b2?style=flat-square">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-0891b2?style=flat-square">
+  <img alt="macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux-64748b?style=flat-square">
   <img alt="Local-first" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
 </p>
 
@@ -24,6 +25,7 @@
   <a href="#why-agent-sync">Why</a> ·
   <a href="#60-second-quick-start">Quick start</a> ·
   <a href="#supported-tools">Supported tools</a> ·
+  <a href="#how-it-works">How it works</a> ·
   <a href="#safety-by-design">Safety</a> ·
   <a href="#command-reference">Commands</a>
 </p>
@@ -58,9 +60,14 @@ owned by Cursor, Codex, Claude, Gemini, VS Code, or their original product.
 
 ## 60-second quick start
 
+Requirements: macOS or Linux, Bash, Git, and Python 3.10 or later. No Python
+packages to install; the synchronizer uses only the standard library.
+
 ```bash
 git clone https://github.com/LittlePeter52012/agent-sync.git ~/.local/share/agent-sync
+mkdir -p ~/.local/bin
 ln -sf ~/.local/share/agent-sync/bin/agent-sync ~/.local/bin/agent-sync
+export PATH="$HOME/.local/bin:$PATH"   # if ~/.local/bin is not on PATH yet
 
 agent-sync init
 ```
@@ -101,18 +108,6 @@ it never chooses a source from modification time alone. `all` distributes the
 current Hub state and runs managed verification, without discovering or
 approving package updates. `agent-sync sync` remains the direct Hub-to-targets
 command; use `agent-sync doctor --runtime` for a broader local health report.
-
-To repair only Antigravity's global rules, run
-`agent-sync rules --target antigravity`; it does not write Claude, Codex, or
-Copilot targets. Plain `agent-sync rules` still updates every rule target. When
-the generated `~/.gemini/GEMINI.md` would exceed Antigravity's 24,000-byte
-per-file limit, the synchronizer keeps the user-owned content there and moves
-each complete managed rule to `~/.gemini/config/rules/agent-sync-*.md` with
-`trigger: always_on`. The original file is first saved under
-`~/.gemini/.agent-sync-backups/`. Later runs remove only generated modules that
-carry the agent-sync header. A single rule that is too large as a complete
-block, or a same-named file owned by the user, stops the run without
-truncating or overwriting anything.
 
 ## Supported tools
 
@@ -179,14 +174,6 @@ agent-sync fix --dry-run                       # preview deterministic repairs
 agent-sync audit                              # tokens, PII, and repo visibility
 ```
 
-Adopt an existing MCP configuration explicitly:
-
-```bash
-agent-sync sources
-agent-sync sync --from TOOL --dry-run
-agent-sync sync --from TOOL
-```
-
 ## Command reference
 
 | Command | Purpose |
@@ -215,9 +202,19 @@ Gemini CLI, Gemini global, Antigravity App, Antigravity CLI, and Antigravity IDE
 are separate configuration consumers. The standalone Antigravity CLI is `agy`;
 an executable named `antigravity` may only launch the desktop app. Skills remain
 Hub-backed links, MCP merges preserve local servers and credentials, and shared
-rules default to `~/.gemini/GEMINI.md`, automatically splitting complete managed
-rules into Antigravity's `~/.gemini/config/rules/agent-sync-*.md` when the
-combined file would exceed 24,000 bytes.
+rules default to `~/.gemini/GEMINI.md`.
+
+To repair only Antigravity's global rules, run
+`agent-sync rules --target antigravity`; it does not write Claude, Codex, or
+Copilot targets. Plain `agent-sync rules` still updates every rule target. When
+the generated `~/.gemini/GEMINI.md` would exceed Antigravity's 24,000-byte
+per-file limit, the synchronizer keeps the user-owned content there and moves
+each complete managed rule to `~/.gemini/config/rules/agent-sync-*.md` with
+`trigger: always_on`. The original file is first saved under
+`~/.gemini/.agent-sync-backups/`. Later runs remove only generated modules that
+carry the agent-sync header. A single rule that is too large as a complete
+block, or a same-named file owned by the user, stops the run without
+truncating or overwriting anything.
 
 </details>
 
