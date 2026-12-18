@@ -1,12 +1,11 @@
 ---
 name: agent-sync
-description: Use when the user asks whether their AI coding tools (Claude Code, Codex, Cursor, Gemini/Antigravity, OpenCode, Copilot, Hermes) have the same Skills, MCP servers or rules, wants to find configuration drift between them, or asks to sync them from their Hub with the agent-sync CLI.
+description: Sync and audit Skills, MCP servers, and rules across AI coding agents (Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Hermes) from one private Hub via the agent-sync CLI. Use when checking cross-tool drift, tracing capability ownership, or syncing agent configs safely.
 ---
 
 # agent-sync
 
-agent-sync copies one private Hub (Skills, shared MCP definitions, rules) into
-each AI tool's own config. This Skill drives the CLI; it does not replace it.
+`agent-sync` is a local-first CLI that distributes one private Hub (Skills, shared MCP definitions, rules, and capability ownership) into each AI coding tool's native config. This Skill drives the CLI safely — read-only checks run freely, and any write requires explicit confirmation.
 
 ## Before anything
 

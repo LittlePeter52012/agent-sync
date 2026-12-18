@@ -4,12 +4,12 @@
     "name": "LittlePeter52012",
     "url": "https://github.com/LittlePeter52012"
   },
-  "description": "Keep Skills, MCP servers and rules in sync across AI coding tools from one private Hub.",
+  "description": "Local-first CLI to sync Skills, MCP servers, and rules across Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, and Hermes from one private Hub.",
   "plugins": [
     {
       "name": "agent-sync",
       "source": "./plugin",
-      "description": "Teaches Claude to check and repair cross-tool configuration drift with the agent-sync CLI. Read-only by default; writes only after you confirm.",
+      "description": "Audit and repair Skills, MCP, and rules drift across AI coding agents with the agent-sync CLI. Read-only checks by default; asks before any write.",
       "version": "1.15.0",
       "license": "AGPL-3.0-only"
     }
