@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">agent-sync logo</title>
+  <desc id="desc">Geometric hub-and-sync emblem representing one private Hub connected to multiple AI coding agents.</desc>
+  <defs>
+    <linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141C2B"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <linearGradient id="logoCore" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#logoBg)" stroke="#29364E" stroke-width="8"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="4"/>
+  <circle cx="256" cy="256" r="196" fill="url(#ambient)"/>
+  <path d="M132 132 L198 198 M380 132 L314 198 M132 380 L198 314 M380 380 L314 314"
+        stroke="#93C5FD" stroke-opacity="0.72" stroke-width="18" stroke-linecap="round"/>
+  <rect x="92" y="92" width="72" height="72" rx="20" fill="#131C2E" stroke="#93C5FD" stroke-width="12"/>
+  <rect x="348" y="92" width="72" height="72" rx="20" fill="#0B2820" stroke="#34D399" stroke-width="12"/>
+  <circle cx="384" cy="128" r="14" fill="#34D399"/>
+  <rect x="92" y="348" width="72" height="72" rx="20" fill="#131C2E" stroke="#93C5FD" stroke-width="12"/>
+  <rect x="348" y="348" width="72" height="72" rx="20" fill="#131C2E" stroke="#93C5FD" stroke-width="12"/>
+  <path d="M256 124 L388 256 L256 388 L124 256 Z" fill="none" stroke="#3B82F6" stroke-opacity="0.24" stroke-width="6"/>
+  <path d="M256 148 L364 256 L256 364 L148 256 Z" fill="url(#logoCore)" stroke="#E0F2FE" stroke-opacity="0.65" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M256 206 L306 256 L256 306 L206 256 Z" fill="#FFFFFF"/>
+</svg>

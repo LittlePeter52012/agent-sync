@@ -139,17 +139,11 @@ agent-sync verify --strict --scope managed
 
 ## 工作原理
 
-```mermaid
-flowchart LR
-    S["本地 Agent 配置源"] -->|"sources + 显式 dry-run"| P["晋升预览"]
-    P --> H[("私有 Hub<br/>Skills · MCP · Rules · Ownership")]
-    H --> M["按目标合并"]
-    M --> A["Claude Code · Codex · Cursor · Copilot<br/>Gemini · Antigravity · OpenCode · Hermes"]
-    A --> V{"verify / doctor"}
-    V -->|"健康"| R["可用"]
-    V -->|"发生漂移"| F["fix --dry-run → fix"]
-    F --> M
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/agent-sync-arch-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/agent-sync-arch-zh-light.svg">
+  <img alt="agent-sync 四阶段同步架构：本机配置发现与预览、私有 Hub、多端适配器合并、校验与漂移修复回环" src="assets/readme/agent-sync-arch-zh-light.svg">
+</picture>
 
 Hub 存放共享配置的期望状态；各目标适配器按产品原生格式翻译写入、保留目标自有字段，并校验最终落盘结果。
 

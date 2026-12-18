@@ -139,17 +139,11 @@ This repository is also a Claude Code plugin marketplace. The bundled Skill runs
 
 ## How it works
 
-```mermaid
-flowchart LR
-    S["Local Agent source"] -->|"sources + explicit dry-run"| P["Promotion preview"]
-    P --> H[("Private Hub<br/>Skills · MCP · Rules · Ownership")]
-    H --> M["Per-target merge"]
-    M --> A["Claude Code · Codex · Cursor · Copilot<br/>Gemini · Antigravity · OpenCode · Hermes"]
-    A --> V{"verify / doctor"}
-    V -->|"healthy"| R["Ready"]
-    V -->|"drift"| F["fix --dry-run → fix"]
-    F --> M
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/agent-sync-arch-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/agent-sync-arch-light.svg">
+  <img alt="agent-sync four-stage workflow: Discover and preview, Private Hub, Per-Target Merge, and Health verification with drift recovery loop" src="assets/readme/agent-sync-arch-light.svg">
+</picture>
 
 The Hub holds your desired shared state. Per-target adapters translate that state into each product's native format, preserve target-owned entries, and verify the result.
 

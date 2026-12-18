@@ -1,118 +1,125 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 520" role="img" aria-labelledby="title desc">
-  <title id="title">agent-sync network topology</title>
-  <desc id="desc">A private Hub synchronizes Skills, MCP servers, rules, and capability ownership across AI coding agents.</desc>
+  <title id="title">agent-sync — local-first configuration control plane</title>
+  <desc id="desc">One Private Hub synchronizing Skills, MCP servers, rules, and capability ownership across eight AI coding agents.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F8FBFF"/>
-      <stop offset="0.52" stop-color="#EFF6FF"/>
-      <stop offset="1" stop-color="#EEF2FF"/>
+    <linearGradient id="canvasBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="100%" stop-color="#F2F5FA"/>
     </linearGradient>
-    <linearGradient id="hub" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0891B2"/>
-      <stop offset="0.52" stop-color="#2563EB"/>
-      <stop offset="1" stop-color="#4F46E5"/>
+    <linearGradient id="hubBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFF"/>
     </linearGradient>
-    <linearGradient id="line-l" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0891B2" stop-opacity="0.32"/>
-      <stop offset="0.55" stop-color="#06B6D4" stop-opacity="0.92"/>
-      <stop offset="1" stop-color="#4F46E5" stop-opacity="0.55"/>
+    <radialGradient id="hubAmbient" cx="50%" cy="54%" r="36%">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
     </linearGradient>
-    <linearGradient id="line-r" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4F46E5" stop-opacity="0.55"/>
-      <stop offset="0.45" stop-color="#06B6D4" stop-opacity="0.92"/>
-      <stop offset="1" stop-color="#0891B2" stop-opacity="0.32"/>
+    <linearGradient id="logoCore" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.05" fill="#CBD4E1" fill-opacity="0.55"/>
+    </pattern>
+    <clipPath id="outerClip">
+      <rect x="0" y="0" width="1440" height="520" rx="22"/>
+    </clipPath>
   </defs>
 
-  <rect width="1440" height="520" rx="28" fill="url(#bg)"/>
-  <path d="M0 170H1440M0 350H1440M360 0V520M1080 0V520" fill="none" stroke="#CBD5E1" stroke-opacity="0.34"/>
-  <path d="M0 58H200M1240 58H1440M0 464H250M1190 464H1440" fill="none" stroke="#0891B2" stroke-opacity="0.24" stroke-width="2"/>
+  <g clip-path="url(#outerClip)">
+    <rect x="0" y="0" width="1440" height="520" fill="url(#canvasBg)"/>
+    <rect x="0" y="96" width="1440" height="372" fill="url(#dotGrid)"/>
+    <ellipse cx="720" cy="285" rx="340" ry="200" fill="url(#hubAmbient)"/>
 
-  <!-- Brand header -->
-  <circle cx="72" cy="74" r="24" fill="#FFFFFF" stroke="#0891B2" stroke-width="3"/>
-  <circle cx="72" cy="74" r="9.5" fill="#4F46E5"/>
-  <path d="M48 74H30M96 74H114M72 50V32M72 98V116" stroke="#0891B2" stroke-width="3" stroke-linecap="round"/>
-  <text x="122" y="84" fill="#0F172A" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="46" font-weight="750" letter-spacing="-0.8">agent-sync</text>
-  <text x="122" y="118" fill="#475569" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="20">Configure once in one private Hub. Stay in sync across every AI coding agent.</text>
+    <!-- Top architectural header bar -->
+    <rect x="0" y="0" width="1440" height="96" fill="#FFFFFF"/>
+    <line x1="0" y1="96" x2="1440" y2="96" stroke="#E2E8F0" stroke-width="1.2"/>
 
-  <!-- Right-side pill badge -->
-  <rect x="1158" y="48" width="212" height="36" rx="18" fill="#FFFFFF" stroke="#CBD5E1"/>
-  <circle cx="1180" cy="66" r="5" fill="#0891B2"/>
-  <text x="1274" y="71" text-anchor="middle" fill="#334155" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="600">LOCAL-FIRST CLI</text>
+    <!-- Brand mark + wordmark + spacious pill -->
+    
+  <g transform="translate(56,22) scale(0.8125)">
+    <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#logoBg)" stroke="#334155" stroke-width="1.5"/>
+    <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+    <path d="M16 16 L24.5 24.5 M48 16 L39.5 24.5 M16 48 L24.5 39.5 M48 48 L39.5 39.5"
+          stroke="#93C5FD" stroke-opacity="0.7" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="11" y="11" width="9" height="9" rx="2.6" fill="#1E293B" stroke="#93C5FD" stroke-width="1.8"/>
+    <rect x="44" y="11" width="9" height="9" rx="2.6" fill="#0D2922" stroke="#34D399" stroke-width="1.8"/>
+    <circle cx="48.5" cy="15.5" r="2" fill="#34D399"/>
+    <rect x="11" y="44" width="9" height="9" rx="2.6" fill="#1E293B" stroke="#93C5FD" stroke-width="1.8"/>
+    <rect x="44" y="44" width="9" height="9" rx="2.6" fill="#1E293B" stroke="#93C5FD" stroke-width="1.8"/>
+    <path d="M32 18.5 L45.5 32 L32 45.5 L18.5 32 Z" fill="url(#logoCore)" stroke="#E0F2FE" stroke-opacity="0.55" stroke-width="1.4"/>
+    <path d="M32 25.5 L38.5 32 L32 38.5 L25.5 32 Z" fill="#FFFFFF"/>
+  </g>
+    <text x="124" y="47" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="29" font-weight="750" letter-spacing="-0.8">agent-sync</text>
+    <rect x="304" y="26" width="212" height="24" rx="6" fill="#EFF4FF" stroke="#BFDBFE" stroke-width="1"/>
+    <text x="410" y="42" text-anchor="middle" fill="#1D4ED8" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="10.8" font-weight="650" letter-spacing="0.4">LOCAL-FIRST CONTROL PLANE</text>
+    <text x="124" y="72" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="14.5">One private Hub for Skills, MCP servers, rules, and capability ownership across every AI coding agent.</text>
 
-  <!-- Connection curves: 4 left, 4 right -->
-  <path d="M330 183C435 183 450 245 530 245M330 251C435 251 455 276 530 276M330 319C435 319 455 304 530 304M330 387C435 387 450 335 530 335" fill="none" stroke="url(#line-l)" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M910 245C990 245 1005 183 1110 183M910 276C985 276 1005 251 1110 251M910 304C985 304 1005 319 1110 319M910 335C990 335 1005 387 1110 387" fill="none" stroke="url(#line-r)" stroke-width="3.5" stroke-linecap="round"/>
+    <!-- Header right technical spec pills -->
+    <rect x="1084" y="34" width="142" height="28" rx="8" fill="#F1F5F9" stroke="#DCE3EE" stroke-width="1"/>
+    <text x="1155" y="52" text-anchor="middle" fill="#334155" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">Python stdlib</text>
+    <rect x="1238" y="34" width="146" height="28" rx="8" fill="#F1F5F9" stroke="#DCE3EE" stroke-width="1"/>
+    <text x="1311" y="52" text-anchor="middle" fill="#334155" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">macOS · Linux</text>
 
-  <!-- Signal dots with crisp vector halos -->
-  <circle cx="440" cy="209" r="10" fill="#06B6D4" fill-opacity="0.18"/>
-  <circle cx="440" cy="209" r="5" fill="#06B6D4"/>
-  <circle cx="445" cy="263" r="4.5" fill="#4F46E5"/>
-  <circle cx="445" cy="312" r="4.5" fill="#06B6D4"/>
-  <circle cx="440" cy="364" r="10" fill="#4F46E5" fill-opacity="0.18"/>
-  <circle cx="440" cy="364" r="5" fill="#4F46E5"/>
+    <!-- PCB Bus Traces (under cards) -->
+      <path d="M 348 169.0 L 396 169.0 Q 408 169.0 408 181.0 L 408 182 Q 408 194 420 194 L 496 194" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="2" stroke-linecap="round"/>  <path d="M 472 190 L 477 194 L 472 198" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 348 245.0 C 398 245.0, 446 250, 496 250" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>  <path d="M 472 246 L 477 250 L 472 254" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 348 321.0 C 398 321.0, 446 306, 496 306" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="2" stroke-linecap="round"/>  <path d="M 472 302 L 477 306 L 472 310" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 348 397.0 L 396 397.0 Q 408 397.0 408 385.0 L 408 374 Q 408 362 420 362 L 496 362" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>  <path d="M 472 358 L 477 362 L 472 366" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 944 194 L 1020 194 Q 1032 194 1032 182 L 1032 181.0 Q 1032 169.0 1044 169.0 L 1092 169.0" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="2" stroke-linecap="round"/>  <path d="M 1068 165.0 L 1073 169.0 L 1068 173.0" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 944 250 C 994 250, 1042 245.0, 1092 245.0" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>  <path d="M 1068 241.0 L 1073 245.0 L 1068 249.0" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 944 306 C 994 306, 1042 321.0, 1092 321.0" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="2" stroke-linecap="round"/>  <path d="M 1068 317.0 L 1073 321.0 L 1068 325.0" fill="none" stroke="#2563EB" stroke-opacity="0.8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M 944 362 L 1020 362 Q 1032 362 1032 374 L 1032 385.0 Q 1032 397.0 1044 397.0 L 1092 397.0" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>  <path d="M 1068 393.0 L 1073 397.0 L 1068 401.0" fill="none" stroke="#64748B" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <circle cx="1000" cy="209" r="10" fill="#4F46E5" fill-opacity="0.18"/>
-  <circle cx="1000" cy="209" r="5" fill="#4F46E5"/>
-  <circle cx="995" cy="263" r="4.5" fill="#06B6D4"/>
-  <circle cx="995" cy="312" r="4.5" fill="#4F46E5"/>
-  <circle cx="1000" cy="364" r="10" fill="#06B6D4" fill-opacity="0.18"/>
-  <circle cx="1000" cy="364" r="5" fill="#06B6D4"/>
+    <!-- Agent Cards (Left 4 & Right 4) -->
+      <rect x="56" y="141" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="56" y="138" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="69" y="151" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <g stroke="#C85A32" stroke-width="2" stroke-linecap="round">
+        <line x1="87" y1="161" x2="87" y2="177"/>
+        <line x1="79" y1="169" x2="95" y2="169"/>
+        <line x1="81.4" y1="163.4" x2="92.6" y2="174.6"/>
+        <line x1="81.4" y1="174.6" x2="92.6" y2="163.4"/>
+      </g>
+      <circle cx="87" cy="169" r="2.2" fill="#C85A32"/>  <text x="118" y="165" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Claude Code</text>  <text x="118" y="184" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP · Rules</text>  <circle cx="328" cy="160" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="56" y="217" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="56" y="214" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="69" y="227" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <path d="M81 240.5 L85.5 245 L81 249.5" fill="none" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="87.5" y1="249.5" x2="94" y2="249.5" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round"/>  <text x="118" y="241" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Codex</text>  <text x="118" y="260" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP · Rules</text>  <circle cx="328" cy="236" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="56" y="293" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="56" y="290" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="69" y="303" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <path d="M81.5 313.5 L94 320 L87.5 322 L85.5 328.5 Z" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linejoin="round"/>  <text x="118" y="317" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Cursor</text>  <text x="118" y="336" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP · Plugins</text>  <circle cx="328" cy="312" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="56" y="369" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="56" y="366" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="69" y="379" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <rect x="79" y="392.5" width="16" height="9" rx="4.5" fill="none" stroke="#4338CA" stroke-width="2"/>
+      <circle cx="83.8" cy="397" r="1.5" fill="#4338CA"/>
+      <circle cx="90.2" cy="397" r="1.5" fill="#4338CA"/>  <text x="118" y="393" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">VS Code / Copilot</text>  <text x="118" y="412" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP · Profiles</text>  <circle cx="328" cy="388" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="1092" y="141" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="1092" y="138" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="1105" y="151" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <path d="M1123 160.5 Q1123 169 1131.5 169 Q1123 169 1123 177.5 Q1123 169 1114.5 169 Q1123 169 1123 160.5 Z" fill="#2563EB"/>  <text x="1154" y="165" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Gemini CLI</text>  <text x="1154" y="184" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP · Rules</text>  <circle cx="1364" cy="160" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="1092" y="217" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="1092" y="214" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="1105" y="227" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <path d="M1116.5 251.5 L1123 237.5 L1129.5 251.5" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M1116.5 246.5 Q1123 242.5 1129.5 246.5" fill="none" stroke="#0F766E" stroke-width="1.6" stroke-linecap="round"/>  <text x="1154" y="241" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Antigravity</text>  <text x="1154" y="260" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">App · CLI (agy) · IDE</text>  <circle cx="1364" cy="236" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="1092" y="293" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="1092" y="290" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="1105" y="303" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <rect x="1115.5" y="313.5" width="15" height="15" rx="3.2" fill="none" stroke="#334155" stroke-width="1.9"/>
+      <rect x="1120" y="318" width="6" height="6" rx="1.2" fill="#334155"/>  <text x="1154" y="317" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">OpenCode</text>  <text x="1154" y="336" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · MCP</text>  <circle cx="1364" cy="312" r="3" fill="#059669" fill-opacity="0.88"/>  <rect x="1092" y="369" width="292" height="62" rx="13" fill="#0F172A" fill-opacity="0.045"/>  <rect x="1092" y="366" width="292" height="62" rx="13" fill="#FFFFFF" stroke="#D8E0EC" stroke-width="1.4"/>  <rect x="1105" y="379" width="36" height="36" rx="9" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+      <path d="M1116.5 390.5 V403.5 M1129.5 390.5 V403.5 M1116.5 397 H1129.5" stroke="#059669" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M1120 393.5 L1123 390.5 L1126 393.5" fill="none" stroke="#059669" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <text x="1154" y="393" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="650" letter-spacing="-0.2">Hermes</text>  <text x="1154" y="412" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5">Skills · external_dirs</text>  <circle cx="1364" cy="388" r="3" fill="#059669" fill-opacity="0.88"/>
 
-  <!-- Left 4 agent cards -->
-  <rect x="80" y="160" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="80" y="157" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#67E8F9" stroke-width="2"/>
-  <circle cx="110" cy="183" r="8" fill="#0891B2"/>
-  <text x="134" y="190" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Claude Code</text>
+    <!-- Central Private Hub Console -->
+    <rect x="496" y="137" width="448" height="302" rx="18" fill="#0F172A" fill-opacity="0.045"/>
+    <rect x="496" y="132" width="448" height="302" rx="18" fill="url(#hubBg)" stroke="#B4C6EA" stroke-width="1.6"/>
+    <path d="M 514 132 H 926 Q 944 132 944 150 V 174 H 496 V 150 Q 496 132 514 132 Z" fill="#F3F6FC"/>
+    <line x1="496" y1="174" x2="944" y2="174" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="516" y="150" width="10" height="8" rx="1.8" fill="none" stroke="#475569" stroke-width="1.5"/>
+    <path d="M 518.5 150 V 147.5 A 2.5 2.5 0 0 1 523.5 147.5 V 150" fill="none" stroke="#475569" stroke-width="1.5"/>
+    <text x="534" y="158" fill="#475569" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600">~/.config/agent-hub</text>
+    <rect x="828" y="142" width="98" height="22" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+    <circle cx="841" cy="153" r="3.2" fill="#059669"/>
+    <text x="883" y="157" text-anchor="middle" fill="#059669" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="650">PRIVATE</text>
 
-  <rect x="80" y="228" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="80" y="225" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="2"/>
-  <circle cx="110" cy="251" r="8" fill="#4F46E5"/>
-  <text x="134" y="258" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Codex</text>
+    <text x="720" y="227" text-anchor="middle" fill="#0B1220" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="30" font-weight="750" letter-spacing="-0.6">Private Hub</text>
+    <text x="720" y="254" text-anchor="middle" fill="#1D4ED8" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" font-weight="600">Skills · MCP · Rules · Ownership</text>
+    <line x1="520" y1="276" x2="920" y2="276" stroke="#E2E8F0" stroke-width="1"/>
 
-  <rect x="80" y="296" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="80" y="293" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#67E8F9" stroke-width="2"/>
-  <circle cx="110" cy="319" r="8" fill="#0891B2"/>
-  <text x="134" y="326" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Cursor</text>
+      <rect x="518" y="294" width="198" height="50" rx="10" fill="#F4F6FA" stroke="#E2E8F0" stroke-width="1.2"/>  <text x="530" y="315" fill="#0B1220" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">manifest.yaml</text>  <text x="530" y="332" fill="#7C8A9E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="11.5">Skill allowlist</text>  <rect x="724" y="294" width="198" height="50" rx="10" fill="#F4F6FA" stroke="#E2E8F0" stroke-width="1.2"/>  <text x="736" y="315" fill="#0B1220" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">shared-servers.json</text>  <text x="736" y="332" fill="#7C8A9E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="11.5">${ENV} MCP</text>  <rect x="518" y="354" width="198" height="50" rx="10" fill="#F4F6FA" stroke="#E2E8F0" stroke-width="1.2"/>  <text x="530" y="375" fill="#0B1220" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">rules/*.md</text>  <text x="530" y="392" fill="#7C8A9E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="11.5">Managed blocks</text>  <rect x="724" y="354" width="198" height="50" rx="10" fill="#F4F6FA" stroke="#E2E8F0" stroke-width="1.2"/>  <text x="736" y="375" fill="#0B1220" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="600">tool-scopes.json</text>  <text x="736" y="392" fill="#7C8A9E" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="11.5">Single owner</text>
 
-  <rect x="80" y="364" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="80" y="361" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="2"/>
-  <circle cx="110" cy="387" r="8" fill="#4F46E5"/>
-  <text x="134" y="394" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">VS Code / Copilot</text>
+    <!-- Socket Ports (rendered cleanly on top of card & Hub edges) -->
+      <circle cx="348" cy="169.0" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="496" cy="194" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="348" cy="245.0" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="496" cy="250" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="348" cy="321.0" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="496" cy="306" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="348" cy="397.0" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="496" cy="362" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="944" cy="194" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="1092" cy="169.0" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="944" cy="250" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="1092" cy="245.0" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="944" cy="306" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="1092" cy="321.0" r="4.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>  <circle cx="944" cy="362" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>  <circle cx="1092" cy="397.0" r="4.5" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
 
-  <!-- Right 4 agent cards -->
-  <rect x="1110" y="160" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="1110" y="157" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="2"/>
-  <circle cx="1140" cy="183" r="8" fill="#4F46E5"/>
-  <text x="1164" y="190" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Gemini CLI</text>
+    <!-- Bottom architectural status footer -->
+    <rect x="0" y="468" width="1440" height="52" fill="#F4F6FA"/>
+    <line x1="0" y1="468" x2="1440" y2="468" stroke="#E2E8F0" stroke-width="1.2"/>
+    <circle cx="64" cy="494" r="4.5" fill="#059669"/>
+    <text x="80" y="498.5" fill="#0B1220" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13" font-weight="600">$ agent-sync sources  →  agent-sync sync --from claude --dry-run</text>
+    <text x="1384" y="498.5" text-anchor="end" fill="#7C8A9E" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12.5">dry-run first · zero dependencies · one owner per capability</text>
+  </g>
 
-  <rect x="1110" y="228" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="1110" y="225" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#67E8F9" stroke-width="2"/>
-  <circle cx="1140" cy="251" r="8" fill="#0891B2"/>
-  <text x="1164" y="258" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Antigravity</text>
-
-  <rect x="1110" y="296" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="1110" y="293" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#A5B4FC" stroke-width="2"/>
-  <circle cx="1140" cy="319" r="8" fill="#4F46E5"/>
-  <text x="1164" y="326" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">OpenCode</text>
-
-  <rect x="1110" y="364" width="250" height="52" rx="14" fill="#1E3A8A" fill-opacity="0.05"/>
-  <rect x="1110" y="361" width="250" height="52" rx="14" fill="#FFFFFF" stroke="#67E8F9" stroke-width="2"/>
-  <circle cx="1140" cy="387" r="8" fill="#0891B2"/>
-  <text x="1164" y="394" fill="#0F172A" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19.5" font-weight="650">Hermes</text>
-
-  <!-- Central Private Hub -->
-  <rect x="518" y="198" width="404" height="196" rx="30" fill="#1E3A8A" fill-opacity="0.07"/>
-  <rect x="518" y="192" width="404" height="196" rx="30" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="2"/>
-  <rect x="530" y="204" width="380" height="172" rx="24" fill="url(#hub)"/>
-  <circle cx="720" cy="247" r="21" fill="#FFFFFF" fill-opacity="0.18" stroke="#CFFAFE" stroke-width="2"/>
-  <circle cx="720" cy="247" r="8" fill="#FFFFFF"/>
-  <text x="720" y="303" text-anchor="middle" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, sans-serif" font-size="32" font-weight="750">Private Hub</text>
-  <text x="720" y="340" text-anchor="middle" fill="#E0F2FE" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18">Skills · MCP · Rules · Ownership</text>
-
-  <!-- Bottom status bar -->
-  <rect x="380" y="452" width="680" height="44" rx="22" fill="#FFFFFF" stroke="#CBD5E1"/>
-  <circle cx="408" cy="474" r="10" fill="#22C55E" fill-opacity="0.16"/>
-  <circle cx="408" cy="474" r="5.5" fill="#22C55E"/>
-  <text x="732" y="480" text-anchor="middle" fill="#334155" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15.5">dry-run first · zero dependencies · one owner per capability</text>
+  <rect x="0.75" y="0.75" width="1438.5" height="518.5" rx="21.5" fill="none" stroke="#DCE2EC" stroke-width="1.5"/>
 </svg>
