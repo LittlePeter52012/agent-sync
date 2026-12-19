@@ -83,6 +83,27 @@ class SyncRegressionTests(unittest.TestCase):
         self.assertTrue((codex / "own-dir").is_dir())
         self.assertTrue((self.hub / "skills" / "dropped-skill").is_dir())
 
+    def test_skills_match_whole_names_in_links_and_verification(self):
+        (self.hub / "skills" / "kept").mkdir()
+        (self.hub / "manifest.yaml").write_text(
+            "skills:\n  - kept\n  - kept-skill\n  - dropped-skill\n"
+            "targets:\n  codex:\n    exclude:\n      - kept-skill\n      - dropped-skill\n",
+            encoding="utf-8",
+        )
+        codex = self.home / ".codex" / "skills"
+        codex.mkdir(parents=True)
+        (codex / "skill").symlink_to(self.hub / "skills" / "skill")
+
+        result = self.run_script(str(ENTRYPOINT), "skills")
+
+        self.assertFalse(os.path.lexists(codex / "skill"))
+        self.assertTrue((codex / "kept").is_symlink())
+        rows = result.stdout.split("[skills] Verification:")[-1].strip().splitlines()
+        self.assertEqual([row.count("🧩") for row in rows], [0, 1, 1])
+        for name in ("kept-skill", "dropped-skill"):
+            self.assertFalse(os.path.lexists(codex / name))
+            self.assertTrue((self.home / ".claude" / "skills" / name).is_symlink())
+
     def test_skills_sync_removes_dangling_link_to_deleted_hub_skill(self):
         self.run_script("bash", str(SYNC_SKILLS))
         self.write_manifest("kept-skill")

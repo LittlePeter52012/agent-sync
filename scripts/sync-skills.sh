@@ -30,9 +30,10 @@ warn() { echo "[WARN] $1" >&2; }
 
 skill_present() { [ -L "$1" ] || [ -d "$1" ]; }
 
-is_suppressed() {
-    local skill_name="$1" suppressed_file="$2"
-    grep -Fqx "$skill_name" "$suppressed_file"
+skill_in_list() {
+    # Match a whole, literal line without forking grep for every Skill and target.
+    local name="$1" names="$2"
+    [[ $'\n'"$names"$'\n' == *$'\n'"$name"$'\n'* ]]
 }
 
 remove_suppressed_hub_link() {
@@ -41,20 +42,18 @@ remove_suppressed_hub_link() {
     local dest="$target_dir/$skill_name"
     if skill_is_hub_managed "$dest" "$source"; then
         [ "$DRY_RUN" = false ] && rm "$dest"
-        log "  ⊘ $skill_name @ ${target_dir##*/} (withheld by a product plugin, policy or manifest exclusion)"
-    else
-        log "  ⊘ $skill_name @ ${target_dir##*/} (withheld by a product plugin, policy or manifest exclusion)"
     fi
+    log "  ⊘ $skill_name @ ${target_dir##*/} (withheld by a product plugin, policy or manifest exclusion)"
 }
 
 remove_unlisted_hub_links() {
     # A skill dropped from the manifest keeps its old Hub link in every tool
     # unless we prune it; only links that resolve to the Hub copy are removed.
-    local target_dir="$1" listed_file="$2" dest skill_name
+    local target_dir="$1" dest skill_name
     for dest in "$target_dir"/*; do
         [ -L "$dest" ] || continue
         skill_name="${dest##*/}"
-        grep -Fqx "$skill_name" "$listed_file" && continue
+        skill_in_list "$skill_name" "$LISTED" && continue
         skill_is_hub_managed "$dest" "$SOURCE_DIR/$skill_name" || continue
         [ "$DRY_RUN" = false ] && rm "$dest"
         log "  − $skill_name @ ${target_dir##*/} (no longer in manifest)"
@@ -167,15 +166,12 @@ rsync_skill() {
     fi
 }
 
-SUPPRESSED_ROOT=$(mktemp -d)
-trap 'rm -rf "$SUPPRESSED_ROOT"' EXIT
-LISTED_FILE="$SUPPRESSED_ROOT/.listed"
-read_skill_list > "$LISTED_FILE"
+LISTED=$(read_skill_list)
 
 SKILLS=()
 while IFS= read -r s; do
     [ -n "$s" ] && SKILLS+=("$s")
-done < "$LISTED_FILE"
+done <<< "$LISTED"
 
 if [ "${#SKILLS[@]}" -eq 0 ]; then
     if ! manifest_has_empty_skill_allowlist; then
@@ -185,7 +181,7 @@ if [ "${#SKILLS[@]}" -eq 0 ]; then
     echo "No shared Skills listed in $MANIFEST — checking for stale links."
     while IFS='|' read -r _target_key _target_label target_dir; do
         [ -d "$target_dir" ] || continue
-        remove_unlisted_hub_links "$target_dir" "$LISTED_FILE"
+        remove_unlisted_hub_links "$target_dir"
     done < <(skill_target_specs)
     exit 0
 fi
@@ -200,17 +196,20 @@ echo "  Hub: $SOURCE_DIR"
 [ "$DRY_RUN" = true ] && echo "  [DRY RUN]"
 echo ""
 
+TARGET_DIRS=()
+SUPPRESSED=()
 while IFS='|' read -r target_key target_label target_dir; do
     [ -n "$target_dir" ] || continue
     log "→ $target_dir"
     [ "$DRY_RUN" = false ] && mkdir -p "$target_dir"
-    suppressed_file="$SUPPRESSED_ROOT/${target_key//:/_}"
-    "$PY" "$SCRIPT_DIR/capability_resolver.py" \
+    suppressed=$("$PY" "$SCRIPT_DIR/capability_resolver.py" \
         --home "$HOME" \
         --hub "$HUB_ROOT" \
-        suppressed-skills "$target_key" > "$suppressed_file"
+        suppressed-skills "$target_key")
+    TARGET_DIRS+=("$target_dir")
+    SUPPRESSED+=("$suppressed")
     for skill in "${SKILLS[@]}"; do
-        if is_suppressed "$skill" "$suppressed_file"; then
+        if skill_in_list "$skill" "$suppressed"; then
             remove_suppressed_hub_link "$skill" "$target_dir"
         elif [ "$METHOD" = "rsync" ]; then
             rsync_skill "$skill" "$target_dir"
@@ -218,23 +217,21 @@ while IFS='|' read -r target_key target_label target_dir; do
             link_skill "$skill" "$target_dir"
         fi
     done
-    remove_unlisted_hub_links "$target_dir" "$LISTED_FILE"
+    remove_unlisted_hub_links "$target_dir"
     echo ""
 done < <(skill_target_specs)
 
 log "Verification:"
 for skill in "${SKILLS[@]}"; do
     printf "  %-35s" "$skill"
-    while IFS='|' read -r target_key target_label target_dir; do
-        suppressed_file="$SUPPRESSED_ROOT/${target_key//:/_}"
-        suppressed=$(cat "$suppressed_file")
-        if printf '%s\n' "$suppressed" | grep -Fqx "$skill"; then
+    for i in "${!TARGET_DIRS[@]}"; do
+        if skill_in_list "$skill" "${SUPPRESSED[$i]}"; then
             printf " 🧩"
-        elif skill_present "$target_dir/$skill"; then
+        elif skill_present "${TARGET_DIRS[$i]}/$skill"; then
             printf " ✅"
         else
             printf " ❌"
         fi
-    done < <(skill_target_specs)
+    done
     echo
 done
