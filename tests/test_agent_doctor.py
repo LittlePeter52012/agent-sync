@@ -283,13 +283,14 @@ class AgentDoctorTests(unittest.TestCase):
         cursor = self.home / ".cursor"
         cursor.mkdir(exist_ok=True)
         config = cursor / "mcp.json"
+        url = "http://127.0.0.1:8765/mcp"
         config.write_text(
             json.dumps(
                 {
                     "mcpServers": {
                         "broken-local": {
                             "type": "http",
-                            "url": "http://127.0.0.1:8765/mcp",
+                            "url": url,
                         }
                     }
                 }
@@ -297,20 +298,18 @@ class AgentDoctorTests(unittest.TestCase):
             encoding="utf-8",
         )
         module = self.load_doctor_module()
+        error = HTTPError(url, status, "test status", {}, None)
+        self.addCleanup(error.close)
 
         def opener(request, timeout):
-            raise HTTPError(
-                request.full_url,
-                status,
-                "test status",
-                {},
-                None,
-            )
+            raise error
 
-        return module.cursor_loopback_http_findings(
+        result = module.cursor_loopback_http_findings(
             config,
             opener=opener,
         )
+        self.assertTrue(error.closed)
+        return result
 
     def test_doctor_runtime_reports_cursor_streamable_http_404(self):
         findings, checked = self.run_cursor_http_doctor(404)

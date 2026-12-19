@@ -1144,6 +1144,7 @@ def cursor_loopback_http_findings(
             response = opener(request, timeout=timeout)
             response.close()
         except HTTPError as exc:
+            exc.close()
             if exc.code == 404:
                 scope, owner = classify_runtime_failure(
                     "cursor",
