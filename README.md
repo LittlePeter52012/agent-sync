@@ -284,8 +284,9 @@ agent-sync sync
 | `agent-sync` (this repo) | Public | **Synchronizer:** distributes Skills, MCP servers, and rules from one private Hub to every agent |
 | Your Hub (`~/.config/agent-hub`) | Private | **Desired state:** your Skill allowlist, shared MCP definitions, rules, and ownership policy |
 | [skill-router](https://github.com/LittlePeter52012/skill-router) (`skrt`) | Public | **Companion router:** indexes synced Skill directories and routes 300+ Skills in `<50ms` |
+| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog) | Public | **Companion supervisor:** lease-based turn-completion hooks, draft-safe wakeup, and portable read-only review presets across coding agents |
 
-`agent-sync` never stores Hub content, so keep your Hub in a private repository. `skrt` needs no Hub access — it reads the synced Skill directories (such as `~/.agents/skills`) directly after `agent-sync` links them.
+`agent-sync` never stores Hub content, so keep your Hub in a private repository. `skrt` needs no Hub access — it reads the synced Skill directories (such as `~/.agents/skills`) directly after `agent-sync` links them. `agent-watchdog` works standalone and can also have its Skill and rule presets distributed across agents via `agent-sync`.
 
 ## Contributing & security
 

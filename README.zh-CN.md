@@ -284,8 +284,9 @@ agent-sync sync
 | `agent-sync`（本仓库） | 公开 | **同步器：** 从单一私有 Hub 向多个 Agent 分发 Skills、MCP 与规则 |
 | 你的 Hub（`~/.config/agent-hub`） | 私有 | **期望状态：** 你的 Skill 白名单、共享 MCP 定义、规则与归属策略 |
 | [skill-router](https://github.com/LittlePeter52012/skill-router)（`skrt`） | 公开 | **配套路由器：** 索引同步后的 Skill 目录，`<50ms` 路由 300+ Skills |
+| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog) | 公开 | **配套监军工具：** 基于范围租约与轮次结束钩子的跨 Agent 监督、草稿安全唤醒与可迁移只读验收预设 |
 
-`agent-sync` 自身不保存任何 Hub 内容，请将 Hub 放在私有仓库中。`skrt` 无需访问 Hub——在 `agent-sync` 将 Skills 链接到 `~/.agents/skills` 等目录后，`skrt` 直接读取这些目录即可。
+`agent-sync` 自身不保存任何 Hub 内容，请将 Hub 放在私有仓库中。`skrt` 无需访问 Hub——在 `agent-sync` 将 Skills 链接到 `~/.agents/skills` 等目录后，`skrt` 直接读取这些目录即可。`agent-watchdog` 可独立使用，也可借助 `agent-sync` 将其 Skill 与规则预设分发到各端。
 
 ## 参与贡献与安全
 
