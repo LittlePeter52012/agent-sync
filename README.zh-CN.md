@@ -2,6 +2,10 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
+<p align="center">
+  <sub><strong>Local-First Agent Toolkit</strong> · <a href="templates/hub">Agent Hub 模板</a> · <strong>agent-sync</strong> · <a href="https://github.com/LittlePeter52012/agent-watchdog">agent-watchdog（监军）</a> · <a href="https://github.com/LittlePeter52012/skill-router">skill-router</a></sub>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/agent-sync-hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/readme/agent-sync-hero-light.svg">
@@ -279,12 +283,19 @@ agent-sync sync
 
 ## 相关项目
 
-| 仓库 | 可见性 | 定位 |
+> **一次配置，多端协作，始终可控。**  
+> 用 `agent-sync init` 创建自己的私有 **Agent Hub**，由开源的 **`agent-sync`** 将配置同步到各个 AI 编程工具，再用开源的 [`agent-watchdog`](https://github.com/LittlePeter52012/agent-watchdog) 守护长任务，在需要验收或出现异常时唤醒监军。可选伴侣：[`skill-router`](https://github.com/LittlePeter52012/skill-router) 帮 Agent 在 `<50ms` 内发现本地技能。
+
+<p align="center">
+  <img alt="Local-First Agent Toolkit 系列全景：私有 Agent Hub、agent-sync、agent-watchdog 监军与可选伴侣 skill-router" src="assets/readme/toolkit-series-zh.png" width="100%">
+</p>
+
+| 组件 | 可见性 | 在系列中的角色 |
 |---|---|---|
-| `agent-sync`（本仓库） | 公开 | **同步器：** 从单一私有 Hub 向多个 Agent 分发 Skills、MCP 与规则 |
-| 你的 Hub（`~/.config/agent-hub`） | 私有 | **期望状态：** 你的 Skill 白名单、共享 MCP 定义、规则与归属策略 |
-| [skill-router](https://github.com/LittlePeter52012/skill-router)（`skrt`） | 公开 | **配套路由器：** 索引同步后的 Skill 目录，`<50ms` 路由 300+ Skills |
-| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog) | 公开 | **配套监军工具：** 基于范围租约与轮次结束钩子的跨 Agent 监督、草稿安全唤醒与可迁移只读验收预设 |
+| [Agent Hub](templates/hub)（`~/.config/agent-hub`） | **私有**（留在本机） | **定义：** 由 `agent-sync init` 初始化的个人 Skill 白名单、共享 MCP 定义、规则与归属策略 |
+| **`agent-sync`**（本仓库） | 开源 | **分发：** 从单一私有 Hub 向 8+ 款 AI 编程工具安全分发 Skills、MCP 与规则 |
+| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog)（监军） | 开源 | **守护：** 基于范围租约与轮次结束钩子的跨 Agent 监督、本地断连/停滞探活、草稿保护唤醒与可迁移只读验收预设 |
+| [skill-router](https://github.com/LittlePeter52012/skill-router)（`skrt`） | 开源 · 可选 | **发现：** 索引同步后的本地 Skill 目录，`<50ms` 路由 300+ Skills |
 
 `agent-sync` 自身不保存任何 Hub 内容，请将 Hub 放在私有仓库中。`skrt` 无需访问 Hub——在 `agent-sync` 将 Skills 链接到 `~/.agents/skills` 等目录后，`skrt` 直接读取这些目录即可。`agent-watchdog` 可独立使用，也可借助 `agent-sync` 将其 Skill 与规则预设分发到各端。
 
