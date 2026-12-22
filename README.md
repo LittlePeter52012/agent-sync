@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/LittlePeter52012/agent-sync/test.yml?style=flat-square&label=tests"></a>
   <a href="https://github.com/LittlePeter52012/agent-sync/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LittlePeter52012/agent-sync?style=flat-square&color=4f46e5"></a>
-  <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square"></a>
   <img alt="Python 3.10+ stdlib only" src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-0891b2?style=flat-square">
   <img alt="macOS and Linux" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux-64748b?style=flat-square">
   <img alt="Local-first" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
@@ -305,9 +305,9 @@ Keep public changes generic and reproducible. Run `agent-sync test` and `agent-s
 
 ## License
 
-`agent-sync` is licensed under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`).
+`agent-sync` is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), with mandatory attribution preserved in [NOTICE](NOTICE).
 Copyright © 2026 LittlePeter52012.
 
-If you distribute a modified or derivative version, you must license the covered work under AGPLv3 and provide its corresponding source code as required by the license. If users interact with your modified version over a network, you must also offer those users its corresponding source code at no charge.
+You may freely use, modify, and redistribute this project (including for commercial or enterprise use), provided that you retain the copyright statement, [LICENSE](LICENSE), and [NOTICE](NOTICE) attribution file, and state any modifications made. This license does not grant trademark rights or imply endorsement by the author.
 
-Running `agent-sync` as a standalone tool leaves the licensing of independent projects unchanged. Versions previously released under MIT remain available under their original terms.
+Running `agent-sync` as a standalone tool leaves the licensing of independent projects unchanged. Versions previously released under MIT or AGPL-3.0-only remain available under their original release terms.

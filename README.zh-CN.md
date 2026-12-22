@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://github.com/LittlePeter52012/agent-sync/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/LittlePeter52012/agent-sync/test.yml?style=flat-square&label=tests"></a>
   <a href="https://github.com/LittlePeter52012/agent-sync/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LittlePeter52012/agent-sync?style=flat-square&color=4f46e5"></a>
-  <a href="LICENSE"><img alt="AGPL-3.0-only License" src="https://img.shields.io/badge/license-AGPL--3.0--only-22c55e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square"></a>
   <img alt="Python 3.10+ 仅标准库" src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-0891b2?style=flat-square">
   <img alt="macOS 与 Linux" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Linux-64748b?style=flat-square">
   <img alt="本地优先" src="https://img.shields.io/badge/design-local--first-0f766e?style=flat-square">
@@ -305,9 +305,9 @@ agent-sync sync
 
 ## 许可证
 
-`agent-sync` 采用 [GNU Affero 通用公共许可证第 3 版](LICENSE)（`AGPL-3.0-only`）。
+`agent-sync` 采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）开源，署名信息见 [NOTICE](NOTICE)。
 Copyright © 2026 LittlePeter52012.
 
-对外分发修改版或衍生作品时，须将许可证涵盖的作品按 AGPLv3 授权，并按条款提供对应源码。如果用户通过网络与修改版交互，还须向这些用户免费提供获取对应源码的方式。
+你可以自由使用、修改和二次分发（含个人及企业环境），但须按条款保留版权声明、[LICENSE](LICENSE) 与 [NOTICE](NOTICE) 署名文件，并对修改文件做出显著说明；本协议不授予作者商标或官方背书权利。
 
-将 `agent-sync` 作为独立工具运行，独立项目仍适用各自的许可证。此前按 MIT 发布的版本继续适用原许可条款。
+将 `agent-sync` 作为独立工具运行，独立项目仍适用各自的许可证。此前按 MIT 或 AGPL-3.0-only 发布的版本继续适用其发布时的原许可条款。

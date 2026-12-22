@@ -11,7 +11,7 @@
       "source": "./plugin",
       "description": "Audit and repair Skills, MCP, and rules drift across AI coding agents with the agent-sync CLI. Read-only checks by default; asks before any write.",
       "version": "1.15.0",
-      "license": "AGPL-3.0-only"
+      "license": "Apache-2.0"
     }
   ]
 }

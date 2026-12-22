@@ -3,7 +3,7 @@
   "version": "1.15.0",
   "description": "Audit and sync Skills, MCP servers, and rules across AI coding agents from one private Hub with the agent-sync CLI (read-only by default).",
   "author": { "name": "LittlePeter52012" },
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "homepage": "https://github.com/LittlePeter52012/agent-sync",
   "keywords": ["agent-skills", "mcp", "cli", "configuration-management", "claude-code", "codex", "cursor", "gemini", "opencode", "copilot"]
 }
