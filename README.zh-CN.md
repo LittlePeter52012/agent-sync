@@ -284,7 +284,7 @@ agent-sync sync
 ## 相关项目
 
 > **一次配置，多端协作，始终可控。**  
-> 用 `agent-sync init` 创建自己的私有 **Agent Hub**，由开源的 **`agent-sync`** 将配置同步到各个 AI 编程工具，再用开源的 [`agent-watchdog`](https://github.com/LittlePeter52012/agent-watchdog) 让第二个 AI 替你盯着干活的 AI 逐条验收、发现漏项自动打回补完。可选伴侣：[`skill-router`](https://github.com/LittlePeter52012/skill-router) 帮 Agent 在 `<50ms` 内发现本地技能。
+> 用 `agent-sync init` 创建自己的私有 **Agent Hub**，由开源的 **`agent-sync`** 将配置同步到各个 AI 编程工具，再用开源的 [`agent-watchdog`](https://github.com/LittlePeter52012/agent-watchdog) 配合监军规则：CLI 负责在一轮结束或掉线时发唤醒线索，另一订阅的监军 AI 逐条核对需求、打回漏项并复验（全部通过结案，同错 2 次升级交用户）。可选伴侣：[`skill-router`](https://github.com/LittlePeter52012/skill-router) 帮 Agent 在 `<50ms` 内发现本地技能。
 
 <p align="center">
   <img alt="Local-First Agent Toolkit 系列全景：私有 Agent Hub、agent-sync、agent-watchdog 监军与可选伴侣 skill-router" src="assets/readme/toolkit-series-zh.png" width="100%">
@@ -294,7 +294,7 @@ agent-sync sync
 |---|---|---|
 | [Agent Hub](templates/hub)（`~/.config/agent-hub`） | **私有**（留在本机） | **定义：** 由 `agent-sync init` 初始化的个人 Skill 白名单、共享 MCP 定义、规则与归属策略 |
 | **`agent-sync`**（本仓库） | 开源 | **分发：** 从单一私有 Hub 向 8+ 款 AI 编程工具安全分发 Skills、MCP 与规则 |
-| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog)（监军） | 开源 | **守护：** 双 AI 盯梢验收闭环——一轮结束、掉线或卡住时自动叫醒第二个 AI 逐条核对需求，发现漏项直接打回原会话返工直到通过 |
+| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog)（监军） | 开源 | **守护：** CLI 钩子+本地探活发唤醒线索，另一订阅的监军 AI 按规则核对需求、打回漏项并复验（通过结案，同错 2 次升级交用户） |
 | [skill-router](https://github.com/LittlePeter52012/skill-router)（`skrt`） | 开源 · 可选 | **发现：** 索引同步后的本地 Skill 目录，`<50ms` 路由 300+ Skills |
 
 `agent-sync` 自身不保存任何 Hub 内容，请将 Hub 放在私有仓库中。`skrt` 无需访问 Hub——在 `agent-sync` 将 Skills 链接到 `~/.agents/skills` 等目录后，`skrt` 直接读取这些目录即可。`agent-watchdog` 可独立使用，也可借助 `agent-sync` 将其 Skill 与规则预设分发到各端。

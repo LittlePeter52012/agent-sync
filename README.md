@@ -284,7 +284,7 @@ agent-sync sync
 ## Related projects
 
 > **Configure once. Work across agents. Stay in control.**  
-> Create your private **Agent Hub** with `agent-sync init`, share your setup across coding agents with **`agent-sync`**, and let [`agent-watchdog`](https://github.com/LittlePeter52012/agent-watchdog) run a second AI reviewer that audits deliverables and sends missed items back until everything passes. Optional companion: [`skill-router`](https://github.com/LittlePeter52012/skill-router) routes synced local Skills in `<50ms`.
+> Create your private **Agent Hub** with `agent-sync init`, share your setup across coding agents with **`agent-sync`**, and pair [`agent-watchdog`](https://github.com/LittlePeter52012/agent-watchdog) (CLI wake cues + bundled review rule) so a second AI audits deliverables, returns missed items to re-check, and closes on pass or escalates after 2 tries per issue. Optional companion: [`skill-router`](https://github.com/LittlePeter52012/skill-router) routes synced local Skills in `<50ms`.
 
 <p align="center">
   <img alt="Local-First Agent Toolkit: Private Agent Hub, agent-sync, agent-watchdog, and optional skill-router" src="assets/readme/toolkit-series-en.png" width="100%">
@@ -294,7 +294,7 @@ agent-sync sync
 |---|---|---|
 | [Agent Hub](templates/hub) (`~/.config/agent-hub`) | **Private** (on your machine) | **Define:** your Skill allowlist, shared MCP definitions, rules, and ownership policy initialized via `agent-sync init` |
 | **`agent-sync`** (this repo) | Open Source | **Sync:** distributes Skills, MCP servers, and rules from your private Hub to 8+ coding agents |
-| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog) | Open Source | **Watch:** two-AI supervision loop — wakes a second AI on finish, disconnect, or stall to audit requirements and send missed items back until done |
+| [agent-watchdog](https://github.com/LittlePeter52012/agent-watchdog) | Open Source | **Watch:** CLI wakes a second AI on finish, disconnect, or stall; the supervisor audits requirements per rule, returns gaps to re-check, and closes on pass or escalates after 2 tries per issue |
 | [skill-router](https://github.com/LittlePeter52012/skill-router) (`skrt`) | Open Source · Optional | **Discover:** indexes synced Skill directories and routes 300+ local Skills in `<50ms` |
 
 `agent-sync` never stores Hub content, so keep your Hub in a private repository. `skrt` needs no Hub access — it reads the synced Skill directories (such as `~/.agents/skills`) directly after `agent-sync` links them. `agent-watchdog` works standalone and can also have its Skill and rule presets distributed across agents via `agent-sync`.
