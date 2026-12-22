@@ -305,9 +305,9 @@ Keep public changes generic and reproducible. Run `agent-sync test` and `agent-s
 
 ## License
 
-`agent-sync` is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), with mandatory attribution preserved in [NOTICE](NOTICE).
+`agent-sync` is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`), with informational attribution in [NOTICE](NOTICE).
 Copyright © 2026 LittlePeter52012.
 
-You may freely use, modify, and redistribute this project (including for commercial or enterprise use), provided that you retain the copyright statement, [LICENSE](LICENSE), and [NOTICE](NOTICE) attribution file, and state any modifications made. This license does not grant trademark rights or imply endorsement by the author.
+Under Section 4 of the Apache License 2.0, redistributions (with or without modifications) must include a copy of [LICENSE](LICENSE), prominent notices on any modified files, and applicable copyright/attribution notices in source form; distributed derivative works must include a readable copy of applicable attribution notices from [NOTICE](NOTICE) in a `NOTICE` file, accompanying source/documentation, or a third-party notices display (private use or modification alone does not trigger redistribution notice obligations, and `NOTICE` does not add terms to the License). This license does not grant trademark rights (Section 6).
 
-Running `agent-sync` as a standalone tool leaves the licensing of independent projects unchanged. Versions previously released under MIT or AGPL-3.0-only remain available under their original release terms.
+Running `agent-sync` as a standalone tool leaves the licensing of independent projects unchanged. Versions previously released under MIT (including `v1.15.0`) or `AGPL-3.0-only` remain available under each tag's original `LICENSE`.

@@ -305,9 +305,9 @@ agent-sync sync
 
 ## 许可证
 
-`agent-sync` 采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）开源，署名信息见 [NOTICE](NOTICE)。
+`agent-sync` 当前 `main` 分支采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）开源，署名信息见 [NOTICE](NOTICE)。
 Copyright © 2026 LittlePeter52012.
 
-你可以自由使用、修改和二次分发（含个人及企业环境），但须按条款保留版权声明、[LICENSE](LICENSE) 与 [NOTICE](NOTICE) 署名文件，并对修改文件做出显著说明；本协议不授予作者商标或官方背书权利。
+依据 Apache License 2.0 第 4 条：仅限本机私下使用或修改不触发再分发通知要求；对外再分发时须附带 [LICENSE](LICENSE) 副本、在修改文件中显著标注变更，并在源码形式中保留适用的版权与署名声明；对外分发衍生作品时，须在随附 `NOTICE` 文件、随附源码或文档、或程序通常展示第三方声明的界面之一中保留 [NOTICE](NOTICE) 内的适用署名信息（`NOTICE` 仅作信息说明，不对许可证附加额外条件）。本协议不授予作者商标权（第 6 条）。
 
-将 `agent-sync` 作为独立工具运行，独立项目仍适用各自的许可证。此前按 MIT 或 AGPL-3.0-only 发布的版本继续适用其发布时的原许可条款。
+将 `agent-sync` 作为独立工具运行，独立项目仍适用各自的许可证。此前按 MIT（含 `v1.15.0`）或 `AGPL-3.0-only` 发布的版本继续适用各发布标签对应的原 `LICENSE`。
