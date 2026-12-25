@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Claude Code MCP sync no longer acts on entries whose names differ only by
+  case (for example `mineru` and `MinerU`). Previously the second entry
+  shadowed the first, so a sync could remove the wrong server, fail to add the
+  canonical one and restore the alias, leaving `verify` reporting drift
+  forever. Such entries are now left untouched and reported, and the Claude
+  target exits non-zero until one of them is removed with
+  `claude mcp remove --scope user <name>`.
+
 ## 1.15.0 — 2026-12-05
 
 - `agent-sync rules --target antigravity` updates only Antigravity's global

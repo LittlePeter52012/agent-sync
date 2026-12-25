@@ -411,6 +411,94 @@ class SyncRegressionTests(unittest.TestCase):
         calls = (self.home / "claude.log").read_text().splitlines()
         self.assertNotIn("mcp remove", calls)
 
+    def write_claude_servers(self, servers):
+        (self.home / ".claude.json").write_text(
+            json.dumps({"mcpServers": servers}), encoding="utf-8"
+        )
+
+    def test_claude_sync_leaves_case_variants_untouched(self):
+        original, canonical = self.claude_setup()
+        current = {"command": "new-mcp"}
+        alias = {"command": "other-mcp", "env": {"OTHER_KEY": "alias-secret-value"}}
+        orders = (
+            {"shared": current, "Shared": alias},
+            {"Shared": alias, "shared": current},
+            {"shared": original, "SHARED": alias},
+        )
+        for servers in orders:
+            with self.subTest(order=list(servers)):
+                self.write_claude_servers(servers)
+                (self.home / "claude.log").unlink(missing_ok=True)
+
+                result = subprocess.run(
+                    ["python3", str(SYNC_CLAUDE), str(canonical)],
+                    env=self.env, capture_output=True, text=True, check=False,
+                )
+
+                self.assertEqual(result.returncode, 1)
+                after = json.loads((self.home / ".claude.json").read_text())["mcpServers"]
+                self.assertEqual(after, servers)
+                calls = (self.home / "claude.log").read_text().splitlines()
+                self.assertEqual(calls, ["mcp list"])
+                self.assertIn("entries differ only by case", result.stderr)
+                output = result.stdout + result.stderr
+                self.assertNotIn("alias-secret-value", output)
+                self.assertNotIn("original-secret-value", output)
+
+    def test_claude_sync_leaves_retired_case_variants_untouched(self):
+        _, canonical = self.claude_setup()
+        servers = {"shared": {"command": "new-mcp"}, "old": {"command": "a"}, "OLD": {"command": "b"}}
+        self.write_claude_servers(servers)
+        retired = self.root / "retired.json"
+        retired.write_text(json.dumps({"retiredServers": ["Old"]}), encoding="utf-8")
+
+        result = subprocess.run(
+            ["python3", str(SYNC_CLAUDE), str(canonical), "--retired", str(retired)],
+            env=self.env, capture_output=True, text=True, check=False,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        after = json.loads((self.home / ".claude.json").read_text())["mcpServers"]
+        self.assertEqual(after, servers)
+        self.assertNotIn("mcp remove", (self.home / "claude.log").read_text().splitlines())
+        self.assertIn("Old: entries differ only by case (OLD, old)", result.stderr)
+
+    def test_claude_sync_detects_case_variants_across_cli_and_config(self):
+        _, canonical = self.claude_setup()
+        servers = {"shared": {"command": "other-mcp"}}
+        self.write_claude_servers(servers)
+        listing = self.root / "claude"
+        text = listing.read_text(encoding="utf-8").replace(
+            "    for name in servers:", "    for name in ['Shared']:"
+        )
+        listing.write_text(text, encoding="utf-8")
+
+        result = subprocess.run(
+            ["python3", str(SYNC_CLAUDE), str(canonical)],
+            env=self.env, capture_output=True, text=True, check=False,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads((self.home / ".claude.json").read_text())["mcpServers"], servers)
+        self.assertEqual((self.home / "claude.log").read_text().splitlines(), ["mcp list"])
+        self.assertIn("shared: entries differ only by case (Shared, shared)", result.stderr)
+
+    def test_claude_sync_leaves_excluded_case_variants_untouched(self):
+        _, canonical = self.claude_setup()
+        servers = {"shared": {"command": "a"}, "Shared": {"command": "b"}}
+        self.write_claude_servers(servers)
+        excluded = self.root / "excluded.txt"
+        excluded.write_text("shared\n", encoding="utf-8")
+
+        result = subprocess.run(
+            ["python3", str(SYNC_CLAUDE), str(canonical), "--exclude-file", str(excluded)],
+            env=self.env, capture_output=True, text=True, check=False,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads((self.home / ".claude.json").read_text())["mcpServers"], servers)
+        self.assertNotIn("mcp remove", (self.home / "claude.log").read_text().splitlines())
+
     def test_claude_dry_run_with_retired_list_does_not_crash(self):
         _, canonical = self.claude_setup()
         retired = self.root / "retired.json"

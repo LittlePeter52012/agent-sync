@@ -103,7 +103,7 @@ def concrete_args(args: list[Any], donors: dict[str, str]) -> list[str] | None:
     return out
 
 
-def configured_names(claude_bin: str) -> dict[str, str]:
+def listed_names(claude_bin: str) -> list[str]:
     try:
         result = subprocess.run(
             [claude_bin, "mcp", "list"],
@@ -113,30 +113,44 @@ def configured_names(claude_bin: str) -> dict[str, str]:
             check=False,
         )
     except FileNotFoundError:
-        return {}
+        return []
 
-    names: dict[str, str] = {}
+    names: list[str] = []
     for line in result.stdout.splitlines():
         if ":" in line and not line.startswith("Checking "):
-            configured = line.split(":", 1)[0].strip()
-            names[configured.lower()] = configured
+            names.append(line.split(":", 1)[0].strip())
     return names
 
 
-def configured_servers() -> dict[str, tuple[str, dict[str, Any]]]:
+def read_user_servers() -> dict[str, Any]:
     path = Path.home() / ".claude.json"
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     servers = document.get("mcpServers", {}) if isinstance(document, dict) else {}
-    if not isinstance(servers, dict):
-        return {}
+    return servers if isinstance(servers, dict) else {}
+
+
+def configured_servers(servers: dict[str, Any]) -> dict[str, tuple[str, dict[str, Any]]]:
     return {
         name.casefold(): (name, config)
         for name, config in servers.items()
         if isinstance(name, str) and isinstance(config, dict)
     }
+
+
+def case_conflicts(names: list[str]) -> dict[str, list[str]]:
+    """Group names that differ only by case, e.g. `mineru` and `MinerU`.
+
+    The name maps above keep one entry per folded name, so a second variant
+    would silently shadow the first. Such entries may be different
+    implementations with different credentials; never pick one automatically.
+    """
+    grouped: dict[str, set[str]] = {}
+    for name in names:
+        grouped.setdefault(name.casefold(), set()).add(name)
+    return {key: sorted(values) for key, values in grouped.items() if len(values) > 1}
 
 
 def configuration_matches(
@@ -240,8 +254,12 @@ def main() -> int:
     scope = os.environ.get("CLAUDE_MCP_SYNC_SCOPE", "user")
     canonical = json.loads(Path(argv[0]).expanduser().read_text(encoding="utf-8"))
     servers = canonical.get("mcpServers") or {}
-    existing = configured_names(claude_bin) if not dry_run else {}
-    actual_servers = configured_servers() if not dry_run else {}
+    listed = listed_names(claude_bin) if not dry_run else []
+    existing = {name.lower(): name for name in listed}
+    user_servers = read_user_servers() if not dry_run else {}
+    actual_servers = configured_servers(user_servers)
+    conflicts = case_conflicts([*listed, *(str(name) for name in user_servers)])
+    conflicted: list[str] = []
     donors = donor_maps() if secret_donors_allowed(hub_path) else {}
     excluded: set[str] = set()
     if exclude_path and exclude_path.exists():
@@ -259,6 +277,9 @@ def main() -> int:
     retired_removed = 0
     for name in retired:
         if name.lower() in active_names:
+            continue
+        if name.casefold() in conflicts:
+            conflicted.append(name)
             continue
         if not dry_run and name.lower() not in existing:
             continue
@@ -281,6 +302,9 @@ def main() -> int:
     skipped_names: list[str] = []
     restore_failed: list[str] = []
     for name, cfg in servers.items():
+        if name.casefold() in conflicts:
+            conflicted.append(name)
+            continue
         if name.casefold() in excluded:
             if not dry_run and name.casefold() in existing:
                 subprocess.run(
@@ -365,6 +389,14 @@ def main() -> int:
             + ", ".join(restore_failed),
             file=sys.stderr,
         )
+    for name in conflicted:
+        variants = ", ".join(conflicts[name.casefold()])
+        print(
+            f"  ERROR: {name}: entries differ only by case ({variants}); left unchanged. "
+            f"Keep one with `claude mcp remove --scope {scope} <name>`, then sync again.",
+            file=sys.stderr,
+        )
+    if restore_failed or conflicted:
         return 1
     return 0
 
