@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.0 — 2026-12-27
+
 - Claude Code MCP sync no longer acts on entries whose names differ only by
   case (for example `mineru` and `MinerU`). Previously the second entry
   shadowed the first, so a sync could remove the wrong server, fail to add the
@@ -9,6 +11,17 @@
   forever. Such entries are now left untouched and reported, and the Claude
   target exits non-zero until one of them is removed with
   `claude mcp remove --scope user <name>`.
+- Relicensed `main` under the Apache License, Version 2.0 (`Apache-2.0`) with
+  informational attribution in `NOTICE` (earlier tags including `v1.15.0`
+  remain under each tag's original `LICENSE`).
+- Reuse computed skill lists during sync and verification, close HTTP error
+  responses cleanly in Cursor health checks, and fix sync/update/deployment
+  regressions.
+- Added unified [Local-First Agent Toolkit](https://agenttools.cc/) navigation
+  and series diagrams linking `agent-sync`, `agent-watchdog`, and
+  `skill-router`, plus refreshed dual-theme hero SVGs.
+- Added `CONTRIBUTING.md`, `ROADMAP.md`, and GitHub issue/PR templates to
+  standardize contributor triage and release verification.
 
 ## 1.15.0 — 2026-12-05
 

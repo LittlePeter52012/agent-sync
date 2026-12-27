@@ -1,6 +1,6 @@
 {
   "name": "agent-sync",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "Audit and sync Skills, MCP servers, and rules across AI coding agents from one private Hub with the agent-sync CLI (read-only by default).",
   "author": { "name": "LittlePeter52012" },
   "license": "Apache-2.0",

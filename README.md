@@ -32,6 +32,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#safety-by-design">Safety</a> ·
   <a href="#command-reference">Commands</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -301,7 +302,7 @@ agent-sync sync
 
 ## Contributing & security
 
-Keep public changes generic and reproducible. Run `agent-sync test` and `agent-sync audit` before opening a PR or publishing. Never commit personal Hub content, credentials, machine-specific absolute paths, or product authentication state. Security reporting instructions are in [SECURITY.md](SECURITY.md).
+Keep public changes generic and reproducible. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and PR checks, and [ROADMAP.md](ROADMAP.md) for current maintenance priorities. Run `agent-sync test` and `agent-sync audit` before opening a PR or publishing. Never commit personal Hub content, credentials, machine-specific absolute paths, or product authentication state. Security reporting instructions are in [SECURITY.md](SECURITY.md).
 
 ## License
 

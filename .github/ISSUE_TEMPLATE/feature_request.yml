@@ -1,0 +1,24 @@
+name: Feature or target adapter request
+description: Propose a new coding agent adapter, command improvement, or workflow enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow gap
+      description: What configuration or multi-agent pain point does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe expected CLI flags, config paths, or ownership behavior (including dry-run / fail-closed expectations).
+    validations:
+      required: true
+  - type: textarea
+    id: targets
+    attributes:
+      label: Affected agent targets
+      placeholder: "e.g. Codex, Claude Code, Cursor, OpenCode, or a new tool"

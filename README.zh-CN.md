@@ -32,6 +32,7 @@
   <a href="#工作原理">工作原理</a> ·
   <a href="#安全设计">安全设计</a> ·
   <a href="#命令参考">命令参考</a> ·
+  <a href="ROADMAP.md">路线图</a> ·
   <a href="CHANGELOG.md">更新记录</a>
 </p>
 
@@ -301,7 +302,7 @@ agent-sync sync
 
 ## 参与贡献与安全
 
-请保持公开变更是通用且可复现的。提交前运行 `agent-sync test` 与 `agent-sync audit`，严禁提交个人 Hub 内容、凭据、机器专属绝对路径或产品认证状态。安全问题反馈见 [SECURITY.md](SECURITY.md)。
+请保持公开变更是通用且可复现的。开发测试与 PR 检查清单见 [CONTRIBUTING.md](CONTRIBUTING.md)，维护重点与演进方向见 [ROADMAP.md](ROADMAP.md)。提交前运行 `agent-sync test` 与 `agent-sync audit`，严禁提交个人 Hub 内容、凭据、机器专属绝对路径或产品认证状态。安全问题反馈见 [SECURITY.md](SECURITY.md)。
 
 ## 许可证
 

@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a bug, drift mismatch, or regression in agent-sync
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please omit API keys, tokens, private Hub content, and personal file paths from logs.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: agent-sync version / commit
+      placeholder: "e.g. v1.16.0 or git rev-parse --short HEAD"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Python version, and affected agent target(s)
+      placeholder: "e.g. macOS 15, Python 3.12, Codex + Claude Code"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands run (prefer --dry-run or sanitized output).
+      placeholder: |
+        1. agent-sync status
+        2. agent-sync verify --strict --scope managed
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Sanitized output or error trace
+      render: text

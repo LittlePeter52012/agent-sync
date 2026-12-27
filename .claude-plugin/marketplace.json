@@ -10,7 +10,7 @@
       "name": "agent-sync",
       "source": "./plugin",
       "description": "Audit and repair Skills, MCP, and rules drift across AI coding agents with the agent-sync CLI. Read-only checks by default; asks before any write.",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "license": "Apache-2.0"
     }
   ]
