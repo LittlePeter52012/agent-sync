@@ -32,18 +32,22 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from rule_blocks import (
     ANTIGRAVITY_RULE_BYTE_LIMIT,
-    ANTIGRAVITY_RULE_HEADER,
     ANTIGRAVITY_RETIRED_RULE_HEADER,
     COPILOT_RULES_DIR,
     COPILOT_RULE_SUFFIX,
+    DOMAIN_INDEX_BLOCK_NAME,
     MARKER_RE,
     MATH_PRIORITY,
+    build_antigravity_rule_header,
     build_copilot_rule,
+    build_domain_index_block,
     build_managed_block,
     antigravity_rule_files,
     is_generated_copilot_rule,
     parse_managed_blocks,
+    parse_rule_source,
     preferred_newline,
+    rule_metadata_issues,
     source_marker_issues,
     unlink_if_retired_antigravity_rule,
 )
@@ -146,11 +150,18 @@ def remove_fragment_to_fixed_point(value, fragment):
         return cleaned
     return remove_created_matches(cleaned, fragment)
 
-rules = [
-    (path.stem, read_raw(path))
-    for path in sorted(rules_dir.glob("*.md"))
-]
-names = {name for name, _rule in rules}
+rules = []
+for path in sorted(rules_dir.glob("*.md")):
+    raw = read_raw(path)
+    rules.append((path.stem, raw, parse_rule_source(raw)))
+names = {name for name, _rule, _meta in rules}
+known_block_names = names | {DOMAIN_INDEX_BLOCK_NAME}
+core_rules = [(name, raw, meta) for name, raw, meta in rules if meta.tier == "core"]
+domain_rules = [(name, meta) for name, _raw, meta in rules if meta.tier == "domain"]
+has_conditional_rules = any(
+    meta.tier == "domain" or meta.trigger != "always_on"
+    for _name, _raw, meta in rules
+)
 
 if not rules:
     raise SystemExit(0)
@@ -168,8 +179,8 @@ gemini_target = home / ".gemini" / "GEMINI.md"
 gemini_modules = antigravity_rule_files(home)
 source_issues = [
     issue
-    for name, rule in rules
-    for issue in source_marker_issues(name, rule)
+    for name, rule, _meta in rules
+    for issue in (source_marker_issues(name, rule) + rule_metadata_issues(name, rule))
 ]
 structural_error = bool(source_issues)
 for module in gemini_modules:
@@ -189,12 +200,13 @@ for target, _include_priority in target_specs:
         missing_targets.add(target)
         continue
     original = read_raw(target)
-    parsed = parse_managed_blocks(original, names)
+    parse_names = names if target == gemini_target else known_block_names
+    parsed = parse_managed_blocks(original, parse_names)
     structural_error = structural_error or bool(parsed.issues)
     # Blocks for rules that were removed from the Hub are still managed
     # output; drop them when they are well formed and do not overlap.
     blocks = list(parsed.blocks)
-    stale_names = {match.group(2) for match in MARKER_RE.finditer(original)} - names
+    stale_names = {match.group(2) for match in MARKER_RE.finditer(original)} - parse_names
     if stale_names:
         stale = parse_managed_blocks(original, stale_names)
         overlaps = any(
@@ -220,14 +232,24 @@ if structural_error:
     raise SystemExit(1)
 
 legacy_candidates = set()
-for _name, rule in rules:
-    for candidate in (rule, rule.replace("\r\n", "\n").replace("\r", "\n")):
-        candidate = candidate.strip(" \t\r\n")
-        if candidate:
-            legacy_candidates.add(candidate)
+for _name, rule, meta in rules:
+    for text_variant in (rule, meta.body):
+        for candidate in (
+            text_variant,
+            text_variant.replace("\r\n", "\n").replace("\r", "\n"),
+        ):
+            candidate = candidate.strip(" \t\r\n")
+            if candidate:
+                legacy_candidates.add(candidate)
 legacy_candidates = sorted(
     legacy_candidates,
     key=lambda value: (-len(value.encode("utf-8")), value),
+)
+
+domain_index_block = (
+    build_domain_index_block(domain_rules, rules_dir, home)
+    if domain_rules
+    else None
 )
 
 outputs = []
@@ -246,14 +268,23 @@ for target, include_priority in target_specs:
     if include_priority and "math-router-rule" in names:
         text = remove_fragment_to_fixed_point(text, MATH_PRIORITY)
     text = trim_trailing_separator(text)
-    blocks = [
-        build_managed_block(name, rule, include_priority)
-        for name, rule in rules
-    ]
+    if target == gemini_target:
+        blocks = [
+            build_managed_block(name, rule, include_priority)
+            for name, rule, _meta in rules
+        ]
+    else:
+        blocks = [
+            build_managed_block(name, rule, include_priority)
+            for name, rule, _meta in core_rules
+        ]
+        if domain_index_block is not None:
+            blocks.append(domain_index_block)
     aggregate = text + (preferred_newline(text) * 2 if text else "")
     aggregate += "\n\n".join(blocks) + "\n"
     if target == gemini_target and (
         gemini_modules
+        or has_conditional_rules
         or len(aggregate.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT
     ):
         unmanaged = text + preferred_newline(text) if text else ""
@@ -268,14 +299,15 @@ for target, include_priority in target_specs:
                 "ERROR: unmanaged GEMINI.md content exceeds Antigravity's "
                 "24000-byte limit; no files changed."
             )
-        for (name, _rule), block in zip(rules, blocks):
+        for (name, _rule, meta), block in zip(rules, blocks):
             module = home / ".gemini" / "config" / "rules" / f"agent-sync-{name}.md"
             if (module.exists() or module.is_symlink()) and module not in gemini_modules:
                 raise SystemExit(
                     f"ERROR: refusing to overwrite non-managed rule {module}; "
                     "no files changed."
                 )
-            body = ANTIGRAVITY_RULE_HEADER + block + "\n"
+            header = build_antigravity_rule_header(meta)
+            body = header + block + "\n"
             if len(body.encode("utf-8")) > ANTIGRAVITY_RULE_BYTE_LIMIT:
                 raise SystemExit(
                     f"ERROR: rule {name} exceeds Antigravity's 24000-byte "
@@ -330,7 +362,7 @@ def validate_original(target, original):
             "no files changed."
         )
 
-for name, rule in rules if target_selection == "all" else ():
+for name, rule, _meta in rules if target_selection == "all" else ():
     target = copilot_dir / f"{name}{COPILOT_RULE_SUFFIX}"
     copilot_names[target] = name
     if target.is_file() and not target.is_symlink():

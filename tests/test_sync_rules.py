@@ -1771,5 +1771,316 @@ class RuleTransactionTests(unittest.TestCase):
         )
 
 
+class TieredRulesCompilerTests(unittest.TestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.root = Path(self.tempdir.name)
+        self.home = self.root / "home"
+        self.hub = self.root / "hub"
+        self.rules = self.hub / "rules"
+        self.rules.mkdir(parents=True)
+        (self.hub / "manifest.yaml").write_text("skills: []\n", encoding="utf-8")
+        (self.hub / "mcp").mkdir()
+        (self.hub / "mcp" / "shared-servers.json").write_text(
+            '{"mcpServers": {}}\n', encoding="utf-8"
+        )
+        self.env = os.environ | {
+            "HOME": str(self.home),
+            "AGENT_HUB_ROOT": str(self.hub),
+        }
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def init_targets(self, user_header="# User manual notes\nKeep untouched.\n"):
+        for relative in AGGREGATE_TARGETS:
+            target = self.home / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(user_header, encoding="utf-8")
+
+    def run_sync(self, *args, check=True):
+        return subprocess.run(
+            ["bash", str(SYNC_RULES), *args],
+            cwd=self.root,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            check=check,
+        )
+
+    def run_verify(self):
+        return subprocess.run(
+            ["bash", str(VERIFY_ALL)],
+            cwd=self.root,
+            env=self.env,
+            text=True,
+            capture_output=True,
+        )
+
+    def run_doctor_messages(self):
+        doctor = subprocess.run(
+            ["python3", str(DOCTOR), "--json"],
+            cwd=self.root,
+            env=self.env,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        return "\n".join(
+            finding["message"]
+            for finding in json.loads(doctor.stdout)["findings"]
+        )
+
+    def test_core_and_domain_rules_compile_per_target_and_preserve_manual_text(self):
+        (self.rules / "core-plain.md").write_text(
+            "[Core Plain Rule]\nAlways inline without frontmatter.\n",
+            encoding="utf-8",
+        )
+        (self.rules / "core-explicit.md").write_text(
+            "---\n"
+            "tier: core\n"
+            "trigger: always_on\n"
+            'description: "Explicit core rule."\n'
+            "---\n\n"
+            "[Core Explicit Rule]\nCore body only.\n",
+            encoding="utf-8",
+        )
+        (self.rules / "domain-ops.md").write_text(
+            "---\n"
+            "tier: domain\n"
+            'description: "Load when running remote maintenance or release checks."\n'
+            'stub: "Never bypass approval gates before release."\n'
+            "---\n\n"
+            "[Domain Ops Rule]\nLong domain handbook body.\n",
+            encoding="utf-8",
+        )
+        self.init_targets("# Personal Header\nDo not delete.\n")
+
+        self.run_sync()
+
+        # Claude & Codex: core inline, domain offloaded to domain-rules-index, manual text preserved
+        for relative in (".claude/CLAUDE.md", ".codex/AGENTS.md"):
+            content = (self.home / relative).read_text(encoding="utf-8")
+            self.assertIn("# Personal Header\nDo not delete.\n", content)
+            self.assertIn("<!-- agent-sync:begin:core-plain -->", content)
+            self.assertIn("<!-- agent-sync:begin:core-explicit -->", content)
+            self.assertNotIn("tier: core", content)
+            self.assertNotIn("<!-- agent-sync:begin:domain-ops -->", content)
+            self.assertNotIn("Long domain handbook body.", content)
+            self.assertIn("<!-- agent-sync:begin:domain-rules-index -->", content)
+            self.assertIn("domain-ops", content)
+            self.assertIn("Never bypass approval gates before release.", content)
+            self.assertIn("domain-ops.md", content)
+
+        # Antigravity: modular files with native always_on vs model_decision headers
+        gemini_dir = self.home / ".gemini" / "config" / "rules"
+        plain_mod = (gemini_dir / "agent-sync-core-plain.md").read_text(encoding="utf-8")
+        explicit_mod = (gemini_dir / "agent-sync-core-explicit.md").read_text(encoding="utf-8")
+        domain_mod = (gemini_dir / "agent-sync-domain-ops.md").read_text(encoding="utf-8")
+        self.assertTrue(plain_mod.startswith(rule_blocks.ANTIGRAVITY_RULE_HEADER))
+        self.assertTrue(explicit_mod.startswith("---\ntrigger: always_on\ndescription: \"Explicit core rule.\"\n---\n"))
+        self.assertTrue(
+            domain_mod.startswith(
+                "---\ntrigger: model_decision\n"
+                'description: "Load when running remote maintenance or release checks. | Never bypass approval gates before release."\n'
+                "---\n\n<!-- agent-sync:generated:antigravity-global-rule -->\n\n"
+            )
+        )
+        self.assertIn("Long domain handbook body.", domain_mod)
+        self.assertNotIn("tier: domain", domain_mod)
+        self.assertEqual(
+            (self.home / ".gemini" / "GEMINI.md").read_text(encoding="utf-8"),
+            "# Personal Header\nDo not delete.\n",
+        )
+
+        # Copilot: strips frontmatter from body cleanly
+        copilot_domain = (
+            self.home / ".copilot" / "instructions" / "domain-ops.instructions.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("[Domain Ops Rule]", copilot_domain)
+        self.assertNotIn("tier: domain", copilot_domain)
+
+        # Verify & doctor both pass cleanly
+        verify = self.run_verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("[context budget]", verify.stdout)
+        self.assertIn("within 12288 B budget", verify.stdout)
+        messages = self.run_doctor_messages()
+        self.assertNotIn("synced rule", messages)
+        self.assertNotIn("synced-rule", messages)
+
+        # Idempotent on second sync
+        before = {
+            rel: (self.home / rel).read_bytes()
+            for rel in AGGREGATE_TARGETS
+        }
+        self.run_sync()
+        after = {
+            rel: (self.home / rel).read_bytes()
+            for rel in AGGREGATE_TARGETS
+        }
+        self.assertEqual(before, after)
+
+    def test_migrating_inline_rule_to_domain_removes_old_inline_block(self):
+        (self.rules / "alpha.md").write_text("[Alpha]\nCore body.\n", encoding="utf-8")
+        (self.rules / "beta.md").write_text("[Beta]\nBig handbook.\n", encoding="utf-8")
+        self.init_targets("# Manual\n")
+        self.run_sync()
+        self.assertIn(
+            "<!-- agent-sync:begin:beta -->",
+            (self.home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"),
+        )
+
+        # Promote beta to domain tier
+        (self.rules / "beta.md").write_text(
+            "---\ntier: domain\ndescription: \"Use for beta tasks.\"\n---\n\n[Beta]\nBig handbook.\n",
+            encoding="utf-8",
+        )
+        self.run_sync()
+
+        for relative in (".claude/CLAUDE.md", ".codex/AGENTS.md"):
+            content = (self.home / relative).read_text(encoding="utf-8")
+            self.assertIn("# Manual\n", content)
+            self.assertIn("<!-- agent-sync:begin:alpha -->", content)
+            self.assertNotIn("<!-- agent-sync:begin:beta -->", content)
+            self.assertNotIn("Big handbook.", content)
+            self.assertIn("<!-- agent-sync:begin:domain-rules-index -->", content)
+
+        verify = self.run_verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+
+    def test_antigravity_model_decision_embeds_stub_and_validates_drift(self):
+        (self.rules / "domain-with-stub.md").write_text(
+            "---\n"
+            "tier: domain\n"
+            'description: "Load for deployment reviews."\n'
+            'stub: "Never skip staged canary checks."\n'
+            "---\n\n"
+            "[Domain With Stub]\nDetailed checklist.\n",
+            encoding="utf-8",
+        )
+        (self.rules / "domain-no-stub.md").write_text(
+            "---\n"
+            "tier: domain\n"
+            'description: "Load for style questions."\n'
+            "---\n\n"
+            "[Domain No Stub]\nStyle details.\n",
+            encoding="utf-8",
+        )
+        (self.rules / "core-with-stub.md").write_text(
+            "---\n"
+            "tier: core\n"
+            "trigger: always_on\n"
+            'description: "Always loaded core rule."\n'
+            'stub: "Should not duplicate into always_on header."\n'
+            "---\n\n"
+            "[Core With Stub]\nCore body.\n",
+            encoding="utf-8",
+        )
+        self.init_targets("")
+        self.run_sync()
+
+        gemini_dir = self.home / ".gemini" / "config" / "rules"
+        with_stub = (gemini_dir / "agent-sync-domain-with-stub.md").read_text(encoding="utf-8")
+        no_stub = (gemini_dir / "agent-sync-domain-no-stub.md").read_text(encoding="utf-8")
+        core_stub = (gemini_dir / "agent-sync-core-with-stub.md").read_text(encoding="utf-8")
+
+        self.assertTrue(
+            with_stub.startswith(
+                "---\ntrigger: model_decision\n"
+                'description: "Load for deployment reviews. | Never skip staged canary checks."\n'
+                "---\n\n<!-- agent-sync:generated:antigravity-global-rule -->\n\n"
+            )
+        )
+        self.assertTrue(
+            no_stub.startswith(
+                "---\ntrigger: model_decision\n"
+                'description: "Load for style questions."\n'
+                "---\n\n<!-- agent-sync:generated:antigravity-global-rule -->\n\n"
+            )
+        )
+        self.assertNotIn(" | ", no_stub.splitlines()[2])
+        self.assertTrue(
+            core_stub.startswith(
+                "---\ntrigger: always_on\n"
+                'description: "Always loaded core rule."\n'
+                "---\n\n<!-- agent-sync:generated:antigravity-global-rule -->\n\n"
+            )
+        )
+
+        verify = self.run_verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertNotIn("synced rule", self.run_doctor_messages())
+
+        # Stripping the embedded stub from the generated Antigravity header is flagged as drift.
+        mod = gemini_dir / "agent-sync-domain-with-stub.md"
+        mod.write_text(
+            with_stub.replace(" | Never skip staged canary checks.", "", 1),
+            encoding="utf-8",
+        )
+        verify = self.run_verify()
+        self.assertNotEqual(verify.returncode, 0)
+        self.assertIn(
+            "Drifted synced rule in GEMINI.md: domain-with-stub.md",
+            self.run_doctor_messages(),
+        )
+
+    def test_verify_and_doctor_detect_drifted_antigravity_trigger_header(self):
+        (self.rules / "domain-ops.md").write_text(
+            "---\ntier: domain\ndescription: \"Ops only.\"\n---\n\n[Ops]\nBody.\n",
+            encoding="utf-8",
+        )
+        self.init_targets("")
+        self.run_sync()
+
+        # Tamper Antigravity header back to always_on
+        mod = self.home / ".gemini" / "config" / "rules" / "agent-sync-domain-ops.md"
+        mod.write_text(
+            mod.read_text(encoding="utf-8").replace("trigger: model_decision", "trigger: always_on", 1),
+            encoding="utf-8",
+        )
+        verify = self.run_verify()
+        self.assertNotEqual(verify.returncode, 0)
+        messages = self.run_doctor_messages()
+        self.assertIn("Drifted synced rule in GEMINI.md: domain-ops.md", messages)
+
+    def test_verify_warns_on_core_budget_and_live_retired_mcp(self):
+        (self.rules / "heavy-core.md").write_text(
+            "[Heavy Core]\n" + ("A" * 13000) + "\n",
+            encoding="utf-8",
+        )
+        (self.hub / "mcp" / "retired-servers.json").write_text(
+            json.dumps({"retiredServers": ["legacy-mcp"]}),
+            encoding="utf-8",
+        )
+        claude_json = self.home / ".claude.json"
+        claude_json.parent.mkdir(parents=True, exist_ok=True)
+        claude_json.write_text(
+            json.dumps({"mcpServers": {"legacy-mcp": {"command": "/bin/echo"}}}),
+            encoding="utf-8",
+        )
+        self.init_targets("")
+        self.run_sync()
+
+        verify = self.run_verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("exceed 12288 B budget", verify.stdout)
+        self.assertIn("live retired MCP(s): legacy-mcp", verify.stdout)
+
+    def test_invalid_frontmatter_fails_preflight_without_mutation(self):
+        (self.rules / "bad.md").write_text(
+            "---\ntier: invalid-tier\n---\n\n[Bad]\n",
+            encoding="utf-8",
+        )
+        self.init_targets("# Keep me\n")
+        before = (self.home / ".codex" / "AGENTS.md").read_bytes()
+
+        result = self.run_sync(check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("preflight failed", result.stderr)
+        self.assertEqual((self.home / ".codex" / "AGENTS.md").read_bytes(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,9 +25,15 @@ from config_inventory import (
     resolve_mcp_coverage,
 )
 from rule_blocks import (
+    DOMAIN_INDEX_BLOCK_NAME,
+    antigravity_module_header_matches,
+    antigravity_rule_files,
+    build_domain_index_block,
     build_managed_block,
     copilot_rule_matches,
+    parse_rule_source,
     parse_rule_target,
+    rule_metadata_issues,
     source_marker_issues,
 )
 from sync_hermes import HUB_SKILLS as HERMES_HUB_SKILLS
@@ -1525,13 +1531,15 @@ def rule_findings() -> list[dict[str, str]]:
         else []
     )
     names = {rule.stem for rule in rules}
-    rule_data: list[tuple[Path, str]] = []
+    known_inline_names = names | {DOMAIN_INDEX_BLOCK_NAME}
+    rule_data: list[tuple[Path, str, Any]] = []
     invalid_sources: set[str] = set()
     for rule in rules:
         with rule.open("r", encoding="utf-8", newline="") as handle:
             content = handle.read()
-        rule_data.append((rule, content))
-        if source_marker_issues(rule.stem, content):
+        meta = parse_rule_source(content)
+        rule_data.append((rule, content, meta))
+        if source_marker_issues(rule.stem, content) or rule_metadata_issues(rule.stem, content):
             invalid_sources.add(rule.stem)
             findings.append(
                 make_finding(
@@ -1540,10 +1548,25 @@ def rule_findings() -> list[dict[str, str]]:
                     owner="hub",
                 )
             )
+    domain_rules = [
+        (rule.stem, meta)
+        for rule, _content, meta in rule_data
+        if rule.stem not in invalid_sources and meta.tier == "domain"
+    ]
+    expected_domain_index = (
+        build_domain_index_block(domain_rules, HUB / "rules", HOME)
+        if domain_rules
+        else None
+    )
+    gemini_modular = bool(antigravity_rule_files(HOME)) or any(
+        meta.tier == "domain" or meta.trigger != "always_on"
+        for _rule, _content, meta in rule_data
+    )
     target_parses = {}
     invalid_targets: set[Path] = set()
     for target in targets:
-        parsed = parse_rule_target(target, names)
+        parse_names = names if target.name == "GEMINI.md" else known_inline_names
+        parsed = parse_rule_target(target, parse_names)
         target_parses[target] = parsed
         if parsed is not None and parsed.issues:
             invalid_targets.add(target)
@@ -1554,7 +1577,7 @@ def rule_findings() -> list[dict[str, str]]:
                     owner="hub",
                 )
             )
-    for rule, content in rule_data:
+    for rule, content, meta in rule_data:
         if rule.stem in invalid_sources:
             continue
         if not copilot_rule_matches(HOME, rule.stem, content):
@@ -1585,6 +1608,17 @@ def rule_findings() -> list[dict[str, str]]:
                 for block in parsed.blocks
                 if block.name == rule.stem
             ]
+            if target.name != "GEMINI.md" and meta.tier == "domain":
+                if matching:
+                    findings.append(
+                        make_finding(
+                            f"Drifted synced rule in {target.name}: {rule.name}",
+                            scope="managed",
+                            owner="hub",
+                            repair="rules",
+                        )
+                    )
+                continue
             if len(matching) != 1:
                 findings.append(
                     make_finding(
@@ -1600,7 +1634,11 @@ def rule_findings() -> list[dict[str, str]]:
                 content,
                 include_priority=target.name != "AGENTS.md",
             )
-            if matching[0].text != expected:
+            if matching[0].text != expected or (
+                target.name == "GEMINI.md"
+                and gemini_modular
+                and not antigravity_module_header_matches(HOME, rule.stem, content)
+            ):
                 findings.append(
                     make_finding(
                         f"Drifted synced rule in {target.name}: {rule.name}",
@@ -1609,6 +1647,39 @@ def rule_findings() -> list[dict[str, str]]:
                         repair="rules",
                     )
                 )
+    for target in targets:
+        if target.name == "GEMINI.md" or target in invalid_targets:
+            continue
+        parsed = target_parses[target]
+        if parsed is None:
+            continue
+        index_matches = [
+            block
+            for block in parsed.blocks
+            if block.name == DOMAIN_INDEX_BLOCK_NAME
+        ]
+        if expected_domain_index is not None:
+            if (
+                len(index_matches) != 1
+                or index_matches[0].text != expected_domain_index
+            ):
+                findings.append(
+                    make_finding(
+                        f"Missing or drifted synced rule index in {target.name}: {DOMAIN_INDEX_BLOCK_NAME}",
+                        scope="managed",
+                        owner="hub",
+                        repair="rules",
+                    )
+                )
+        elif index_matches:
+            findings.append(
+                make_finding(
+                    f"Drifted synced rule index in {target.name}: {DOMAIN_INDEX_BLOCK_NAME}",
+                    scope="managed",
+                    owner="hub",
+                    repair="rules",
+                )
+            )
     return findings
 
 

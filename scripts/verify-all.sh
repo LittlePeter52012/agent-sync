@@ -44,6 +44,7 @@ from capability_resolver import host_policy_status, resolve_target_policy
 from config_inventory import (
     SATISFIED_MCP_STATES,
     _source_specs,
+    collect_inventory,
     read_canonical_shared_mcp,
     resolve_mcp_coverage,
 )
@@ -144,6 +145,24 @@ else:
                 print(f"      · {name}: disabled-on-host — {record.get('reason', '')}")
         failures += not ok
 
+    # Check for live MCPs still present despite being listed in retired-servers.json
+    shared_lower = {str(name).lower() for name in shared}
+    retired_hits = []
+    for inv in collect_inventory(home, hub, shared=shared):
+        still_retired = [
+            name for name in inv.get("retired", [])
+            if name.lower() not in shared_lower
+        ]
+        if still_retired:
+            retired_hits.append((inv["label"], still_retired))
+    if retired_hits:
+        for label, names in retired_hits:
+            print(
+                f"  ⚠️  {label} has live retired MCP(s): {', '.join(names)}"
+            )
+    elif (hub / "mcp" / "retired-servers.json").is_file():
+        print("  ✅ 0 live retired MCPs across targets")
+
 # Exit statuses are one byte. A multiple of 256 would otherwise exit zero.
 raise SystemExit(min(failures, 255))
 PY
@@ -173,9 +192,17 @@ from pathlib import Path
 hub = Path(sys.argv[1])
 sys.path.insert(0, sys.argv[2])
 from rule_blocks import (
+    CORE_RULES_BYTE_BUDGET_WARN,
+    DOMAIN_INDEX_BLOCK_NAME,
+    antigravity_module_header_matches,
+    antigravity_rule_files,
+    build_domain_index_block,
     build_managed_block,
     copilot_rule_matches,
+    estimate_tokens,
+    parse_rule_source,
     parse_rule_target,
+    rule_metadata_issues,
     source_marker_issues,
 )
 
@@ -188,48 +215,159 @@ targets = (
 failures = 0
 rules = sorted((hub / "rules").glob("*.md"))
 names = {rule.stem for rule in rules}
+known_inline_names = names | {DOMAIN_INDEX_BLOCK_NAME}
 rule_data = []
 invalid_sources = set()
 for rule in rules:
     with rule.open("r", encoding="utf-8", newline="") as handle:
         content = handle.read()
-    rule_data.append((rule, content))
-    if source_marker_issues(rule.stem, content):
+    meta = parse_rule_source(content)
+    rule_data.append((rule, content, meta))
+    if source_marker_issues(rule.stem, content) or rule_metadata_issues(rule.stem, content):
         invalid_sources.add(rule.stem)
         failures += 1
         print(f"  ❌ structural rule error in source {rule.name}")
+
+domain_rules = [
+    (rule.stem, meta)
+    for rule, _content, meta in rule_data
+    if rule.stem not in invalid_sources and meta.tier == "domain"
+]
+expected_domain_index = (
+    build_domain_index_block(domain_rules, hub / "rules", home)
+    if domain_rules
+    else None
+)
+gemini_modular = bool(antigravity_rule_files(home)) or any(
+    meta.tier == "domain" or meta.trigger != "always_on"
+    for _rule, _content, meta in rule_data
+)
+
 for label, target in targets:
-    parsed = parse_rule_target(target, names)
+    parse_names = names if label == "Gemini" else known_inline_names
+    parsed = parse_rule_target(target, parse_names)
     if parsed is not None and parsed.issues:
         failures += 1
         print(f"  ❌ structural rule error in {label} target")
         continue
-    for rule, content in rule_data:
-        if rule.stem in invalid_sources:
-            continue
-        ok = False
+    if label == "Gemini":
+        for rule, content, meta in rule_data:
+            if rule.stem in invalid_sources:
+                continue
+            ok = False
+            if parsed is not None:
+                matching = [
+                    block
+                    for block in parsed.blocks
+                    if block.name == rule.stem
+                ]
+                expected = build_managed_block(
+                    rule.stem,
+                    content,
+                    include_priority=True,
+                )
+                ok = len(matching) == 1 and matching[0].text == expected
+                if ok and gemini_modular:
+                    ok = antigravity_module_header_matches(home, rule.stem, content)
+            print(
+                f"  {'✅' if ok else '❌'} {label} managed rule {rule.name} ({meta.trigger})"
+            )
+            failures += not ok
+    else:
+        for rule, content, meta in rule_data:
+            if rule.stem in invalid_sources:
+                continue
+            ok = False
+            if parsed is not None:
+                matching = [
+                    block
+                    for block in parsed.blocks
+                    if block.name == rule.stem
+                ]
+                if meta.tier == "domain":
+                    ok = len(matching) == 0
+                else:
+                    expected = build_managed_block(
+                        rule.stem,
+                        content,
+                        include_priority=label != "Codex",
+                    )
+                    ok = len(matching) == 1 and matching[0].text == expected
+            suffix = " (indexed)" if meta.tier == "domain" else ""
+            print(
+                f"  {'✅' if ok else '❌'} {label} managed rule {rule.name}{suffix}"
+            )
+            failures += not ok
         if parsed is not None:
-            matching = [
+            index_matches = [
                 block
                 for block in parsed.blocks
-                if block.name == rule.stem
+                if block.name == DOMAIN_INDEX_BLOCK_NAME
             ]
-            expected = build_managed_block(
-                rule.stem,
-                content,
-                include_priority=label != "Codex",
-            )
-            ok = len(matching) == 1 and matching[0].text == expected
-        print(
-            f"  {'✅' if ok else '❌'} {label} managed rule {rule.name}"
-        )
-        failures += not ok
-for rule, content in rule_data:
+            if expected_domain_index is not None:
+                idx_ok = (
+                    len(index_matches) == 1
+                    and index_matches[0].text == expected_domain_index
+                )
+                print(
+                    f"  {'✅' if idx_ok else '❌'} {label} domain rules index ({len(domain_rules)} rules)"
+                )
+                failures += not idx_ok
+            elif index_matches:
+                print(f"  ❌ {label} unexpected domain rules index")
+                failures += 1
+for rule, content, _meta in rule_data:
     if rule.stem in invalid_sources:
         continue
     ok = copilot_rule_matches(home, rule.stem, content)
     print(f"  {'✅' if ok else '❌'} Copilot managed rule {rule.name}")
     failures += not ok
+
+core_bodies = [
+    meta.body
+    for rule, _content, meta in rule_data
+    if rule.stem not in invalid_sources and meta.tier == "core"
+]
+domain_bodies = [
+    meta.body
+    for rule, _content, meta in rule_data
+    if rule.stem not in invalid_sources and meta.tier == "domain"
+]
+core_text = "\n\n".join(core_bodies)
+domain_text = "\n\n".join(domain_bodies)
+core_bytes = len(core_text.encode("utf-8"))
+core_tokens = estimate_tokens(core_text)
+index_bytes = (
+    len(expected_domain_index.encode("utf-8"))
+    if expected_domain_index is not None
+    else 0
+)
+index_tokens = (
+    estimate_tokens(expected_domain_index)
+    if expected_domain_index is not None
+    else 0
+)
+domain_bytes = len(domain_text.encode("utf-8"))
+domain_tokens = estimate_tokens(domain_text)
+print("\n[context budget]")
+print(
+    f"  core always-on: {len(core_bodies)} rule(s), {core_bytes} B (~{core_tokens} est. tok)"
+)
+if domain_bodies:
+    print(
+        f"  domain on-demand: {len(domain_bodies)} rule(s), {domain_bytes} B (~{domain_tokens} est. tok, offloaded); "
+        f"index {index_bytes} B (~{index_tokens} est. tok)"
+    )
+if core_bytes > CORE_RULES_BYTE_BUDGET_WARN:
+    print(
+        f"  ⚠️  always-on core rules exceed {CORE_RULES_BYTE_BUDGET_WARN} B budget "
+        f"({core_bytes} B / ~{core_tokens} est. tok)"
+    )
+else:
+    print(
+        f"  ✅ always-on core rules within {CORE_RULES_BYTE_BUDGET_WARN} B budget "
+        f"({core_bytes} B / ~{core_tokens} est. tok)"
+    )
 raise SystemExit(min(failures, 255))
 PY
     then
