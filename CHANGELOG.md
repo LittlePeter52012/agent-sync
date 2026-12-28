@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Rules compile into two tiers. Core rules (always-on) stay inline in host
+  files, while domain rules carry YAML frontmatter (`tier`, `trigger`,
+  `description`, `stub`) and are compiled to a compact index block plus
+  per-rule modular files under `~/.gemini/config/rules/`. `agent-sync rules`
+  validates tier values and stub coverage, and `verify` reports the split
+  context budget (core inline bytes vs. domain index bytes) so regressions in
+  host-file bloat are visible before they ship.
+
 ## 1.16.0 — 2026-12-27
 
 - Claude Code MCP sync no longer acts on entries whose names differ only by
