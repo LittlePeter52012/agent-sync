@@ -228,21 +228,63 @@ def _cursor(
     return PluginDiscovery(tuple(sources))
 
 
+def _codex_marketplaces(declared_ids: frozenset[str]) -> tuple[str, ...] | None:
+    if not declared_ids or "*" in declared_ids:
+        return None
+    marketplaces: dict[str, str] = {}
+    for item in sorted(declared_ids):
+        package_id, marker, marketplace_id = item.strip().rpartition("@")
+        marketplace = marketplace_id.strip()
+        if not marker or not package_id.strip() or not marketplace:
+            return None
+        marketplaces.setdefault(marketplace.casefold(), marketplace)
+    return tuple(marketplaces.values())
+
+
+def _codex_records(
+    declared_ids: frozenset[str],
+    runner: Callable[..., subprocess.CompletedProcess[str]],
+) -> tuple[list[Any] | None, bool]:
+    marketplaces = _codex_marketplaces(declared_ids)
+    if marketplaces:
+        combined: list[Any] = []
+        any_succeeded = False
+        had_failure = False
+        for marketplace in marketplaces:
+            payload = _run_json(
+                ["codex", "plugin", "list", "-m", marketplace, "--json"],
+                runner,
+                timeout=_CODEX_LIST_TIMEOUT,
+            )
+            part = _records(payload, "installed", "plugins")
+            if part is None:
+                had_failure = True
+                continue
+            any_succeeded = True
+            combined.extend(part)
+        if any_succeeded:
+            return combined, had_failure
+
+    payload = _run_json(
+        ["codex", "plugin", "list", "--json"], runner, timeout=_CODEX_LIST_TIMEOUT
+    )
+    records = _records(payload, "installed", "plugins")
+    return records, records is None
+
+
 def _codex(
     target: str,
     home: Path,
     declared_ids: frozenset[str],
     runner: Callable[..., subprocess.CompletedProcess[str]],
 ) -> PluginDiscovery:
-    # A cold `codex plugin list` refreshes remote marketplaces and can take
-    # over 30 s; a short timeout reports installed plugins as uncertain.
-    payload = _run_json(
-        ["codex", "plugin", "list", "--json"], runner, timeout=_CODEX_LIST_TIMEOUT
-    )
-    records = _records(payload, "installed", "plugins")
+    # A cold unscoped `codex plugin list` refreshes every remote marketplace and
+    # can exceed 60 s; scope to declared marketplaces first when available.
+    records, partial_uncertain = _codex_records(declared_ids, runner)
     if records is None:
         return PluginDiscovery(uncertain=("codex:plugin-state-uncertain",))
     sources: list[PluginSource] = []
+    seen_ids: set[str] = set()
     for record in records:
         if not isinstance(record, dict):
             continue
@@ -252,6 +294,9 @@ def _codex(
         ):
             continue
         if record.get("installed") is not True or record.get("enabled") is not True:
+            continue
+        dedup_key = plugin_id.strip().casefold()
+        if dedup_key in seen_ids:
             continue
         marketplace = record.get("marketplaceName")
         package_id, marker, marketplace_id = plugin_id.rpartition("@")
@@ -266,6 +311,7 @@ def _codex(
         if isinstance(source_info, dict) and source_info.get("source") == "remote":
             # Remote marketplace plugins run in the product's cloud and ship no
             # local payload; they are active but expose no local Skills or MCP.
+            seen_ids.add(dedup_key)
             sources.append(
                 _empty_source(target, plugin_id, "codex-cli-remote", home / ".codex")
             )
@@ -273,10 +319,12 @@ def _codex(
         path = source_info.get("path") if isinstance(source_info, dict) else None
         if not isinstance(path, str) or not Path(path).expanduser().is_dir():
             return PluginDiscovery(uncertain=("codex:plugin-state-uncertain",))
+        seen_ids.add(dedup_key)
         sources.append(
             _manifest_source(target, plugin_id, "codex-cli", Path(path).expanduser())
         )
-    return PluginDiscovery(tuple(sources))
+    uncertain = ("codex:plugin-state-uncertain",) if partial_uncertain else ()
+    return PluginDiscovery(tuple(sources), uncertain)
 
 
 def _claude(

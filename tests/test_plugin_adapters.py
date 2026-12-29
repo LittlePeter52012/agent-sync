@@ -273,6 +273,7 @@ class PluginAdapterTests(unittest.TestCase):
 
         def runner(command, **kwargs):
             seen["timeout"] = kwargs.get("timeout")
+            seen["command"] = command
             return self.completed(command, {"installed": []})
 
         result = discover_plugins(
@@ -281,6 +282,69 @@ class PluginAdapterTests(unittest.TestCase):
 
         self.assertEqual(result.uncertain, ())
         self.assertGreaterEqual(seen["timeout"], 60)
+        self.assertEqual(
+            seen["command"],
+            ["codex", "plugin", "list", "-m", "market", "--json"],
+        )
+
+    def test_codex_falls_back_to_unscoped_list_when_marketplace_flag_fails(self):
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append(command)
+            if "-m" in command:
+                return subprocess.CompletedProcess(command, 2, "", "unknown flag")
+            return self.completed(command, {"installed": []})
+
+        result = discover_plugins(
+            "codex", self.home, frozenset({"sample@market"}), runner=runner
+        )
+
+        self.assertEqual(result.uncertain, ())
+        self.assertEqual(
+            calls,
+            [
+                ["codex", "plugin", "list", "-m", "market", "--json"],
+                ["codex", "plugin", "list", "--json"],
+            ],
+        )
+
+    def test_codex_preserves_verified_marketplace_when_another_times_out(self):
+        root = self.manifest(self.home / "codex-plugin")
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append(command)
+            if "remote-market" in command:
+                raise subprocess.TimeoutExpired(command, 60)
+            return self.completed(
+                command,
+                {
+                    "installed": [
+                        {
+                            "pluginId": "local@local-market",
+                            "marketplaceName": "local-market",
+                            "installed": True,
+                            "enabled": True,
+                            "source": {"source": "local", "path": str(root)},
+                        }
+                    ]
+                },
+            )
+
+        result = discover_plugins(
+            "codex",
+            self.home,
+            frozenset({"local@local-market", "remote@remote-market"}),
+            runner=runner,
+        )
+
+        self.assertEqual(
+            [source.plugin_id for source in result.sources],
+            ["local@local-market"],
+        )
+        self.assertIn("codex:plugin-state-uncertain", result.uncertain)
+        self.assertEqual(len(calls), 2)
 
     def test_codex_remote_plugin_is_active_without_local_payload(self):
         root = self.manifest(self.home / "codex-plugin")
