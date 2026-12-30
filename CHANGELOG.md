@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.17.0 — 2026-12-30
+
 - Rules compile into two tiers. Core rules (always-on) stay inline in host
   files, while domain rules carry YAML frontmatter (`tier`, `trigger`,
   `description`, `stub`) and are compiled to a compact index block plus
@@ -9,6 +11,10 @@
   validates tier values and stub coverage, and `verify` reports the split
   context budget (core inline bytes vs. domain index bytes) so regressions in
   host-file bloat are visible before they ship.
+
+- Codex plugin discovery now queries each declared marketplace individually
+  instead of relying on a single aggregated listing, fixing missed plugins
+  when multiple marketplaces are configured.
 
 ## 1.16.0 — 2026-12-27
 
